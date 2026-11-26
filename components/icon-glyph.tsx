@@ -77,6 +77,15 @@ const MDI_PATHS: Record<IconId, string> = {
   characters: mdiAccount,
   dwelling: mdiHome,
   realitybridge: mdiBridge,
+  favorites: mdiBookmark,
+  photos: mdiCamera,
+  life: mdiFlower,
+  archive: mdiDatabase,
+  memo: mdiScriptTextOutline,
+  photowall: mdiPalette,
+  watchtogether: mdiPlayCircle,
+  callstats: mdiCellphone,
+  heartcraft: mdiHeart,
 };
 
 export function IconGlyph({ id, className }: IconGlyphProps) {

@@ -1,6 +1,7 @@
 import JSZip from "jszip";
 import { downloadFile, type DownloadFileOptions } from "../download-utils";
 import { sha256BlobHex } from "../sha256-stream";
+import { createFavoriteExportTransform, type FavoriteExportEntity } from "../favorites-transfer";
 import { CLOUD_CREDENTIAL_KV_KEYS, DATA_MODULES } from "./modules";
 import { clearSource, exportSource, importSource, inspectSource } from "./idb";
 import { createMediaCollector, estimateValueBytes, utf8Bytes, type MediaCollector, type MediaResolver } from "./serializers";
@@ -158,6 +159,8 @@ export type BackupOptions = {
    * 云端备份不传这个（连接云的凭据不该躺在那个云里）。
    */
   includeCloudCredentials?: boolean;
+  /** Standalone favorites export: all categories and account scopes for this entity. */
+  favoriteEntity?: FavoriteExportEntity;
 };
 
 /** 云服务连接信息的附加数据源：挂在「设置与规则」模块下，导入时按普通键值写回 */
@@ -234,7 +237,9 @@ export async function buildSingleSourcePayload(
   if (!source) throw new Error(`找不到 ${dataModule.label} 的第 ${sourceIndex + 1} 个数据源`);
   const stripping = Boolean(options.excludeMedia) && !MEDIA_KEEP_MODULE_IDS.has(dataModule.id);
   const moduleCollector = stripping ? undefined : collector;
-  let sourcePayload = await exportSource(source, moduleCollector, stripping);
+  const favoriteSource = source.type === "indexeddb" && source.dbName === "AiPhoneFavoritesDB";
+  let sourcePayload = await exportSource(source, moduleCollector, stripping, undefined,
+    favoriteSource ? createFavoriteExportTransform(options.favoriteEntity, stripping, moduleCollector) : undefined);
   if (stripping) sourcePayload = stripMediaFromSource(sourcePayload);
   const records = countSourceRecords(sourcePayload);
   const payload: ModulePayload = { moduleId: dataModule.id, sources: [sourcePayload] };
@@ -534,9 +539,23 @@ export async function importBackupBlob(blob: Blob, moduleIds?: DataModuleId[], o
       total.errors.push(`${fileName}: 解析失败`);
       continue;
     }
-    if (selected && !selected.has(modulePayload.moduleId)) continue;
     for (const sourcePayload of modulePayload.sources) {
-      const result = await importSource(sourcePayload, Boolean(options.overwrite), resolver);
+      const isFavorites = sourcePayload.type === "indexeddb" && sourcePayload.dbName === "AiPhoneFavoritesDB";
+      const effectiveModuleId = isFavorites ? "favorites" : modulePayload.moduleId;
+      // Older archives kept favorites inside social. Keep restoring those archives,
+      // and allow the Favorites app to extract just its own records from them.
+      const legacySocialSelected = isFavorites && modulePayload.moduleId === "social" && selected?.has("social");
+      if (selected && !selected.has(effectiveModuleId) && !legacySocialSelected) continue;
+      if (effectiveModuleId === "favorites" && (!isFavorites || sourcePayload.stores.some(store => store.name !== "items" || store.keyPath !== "id" || store.autoIncrement))) {
+        total.errors.push("收藏备份包含不支持的数据源，已跳过");
+        continue;
+      }
+      const sourceResolver: MediaResolver = isFavorites ? async ref => {
+        const media = await resolver(ref);
+        if (!media) throw new Error("收藏媒体缺失或损坏，未写入该条收藏");
+        return media;
+      } : resolver;
+      const result = await importSource(sourcePayload, Boolean(options.overwrite), sourceResolver);
       total.added += result.added;
       total.skipped += result.skipped;
       total.overwritten += result.overwritten;

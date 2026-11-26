@@ -401,6 +401,8 @@ export interface StoryHtmlRendererProps {
     htmlPageMode?: "auto" | "contained";
     /** 剧情模式：给 iframe 生成页注入宋体默认字体兜底 */
     serifIframeFallback?: boolean;
+    /** 合并功能补齐：对话着色（预览态关闭）。 */
+    colorDialogue?: boolean;
 }
 
 function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMode = "auto", serifIframeFallback = false }: StoryHtmlRendererProps) {

@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { loadCharacters } from "@/lib/character-storage";
 import { loadChatContacts } from "@/lib/chat-storage";
 import { addMomentPost } from "@/lib/moments-storage";
+import type { MomentPost } from "@/lib/moments-types";
 import { onUserPost } from "@/lib/moments-engine";
 import { resolveUserIdentity } from "@/lib/settings-storage";
 import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
@@ -11,7 +12,7 @@ import { ChatFallbackAvatar } from "./chat-fallback-avatar";
 
 type Props = {
     onClose: () => void;
-    onPublished: () => void;
+    onPublished: (post?: MomentPost) => void;
 };
 
 export function MomentsCompose({ onClose, onPublished }: Props) {
@@ -179,7 +180,7 @@ export function MomentsCompose({ onClose, onPublished }: Props) {
         if (post) {
             try { onUserPost(post); } catch (e) { console.warn("[Compose] onUserPost error:", e); }
         }
-        onPublished();
+        onPublished(post ?? undefined);
     };
 
     const canPublish = text.trim().length > 0;

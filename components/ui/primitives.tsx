@@ -73,6 +73,8 @@ export function Avatar({
   src?: string;
   name: string;
   size?: "sm" | "md" | "lg";
+  /** 合并功能补齐：由外层 CSS 控制尺寸。 */
+  cssSized?: boolean;
 }) {
   const sizeMap = { sm: 28, md: 40, lg: 56 };
   const px = sizeMap[size];

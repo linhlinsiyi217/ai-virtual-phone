@@ -459,6 +459,12 @@ type ChatRoomProps = {
     onBack: () => void;
     /** 会话在设置页被删除后回调：由外层卸载本聊天室并回到列表 */
     onDeleted?: () => void;
+    /** 合并功能补齐：用户发出消息后的回调。 */
+    onUserMessageSent?: (message: ChatMessage) => void;
+    /** 合并功能补齐：来自联系人的通话请求。 */
+    contactCallRequest?: { id: string; sessionId: string; type: "video" | "voice" };
+    /** 合并功能补齐：通话请求已处理。 */
+    onContactCallHandled?: () => void;
 };
 
 type OfflineActionTarget = {
@@ -1077,7 +1083,7 @@ const OfflineTextInputBar = memo(forwardRef<OfflineTextInputHandle, {
     );
 }));
 
-export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
+export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUserMessageSent, contactCallRequest: _contactCallRequest, onContactCallHandled: _onContactCallHandled }: ChatRoomProps) {
     const [liveCSS, setLiveCSS] = useState(session.customCSS || "");
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [transientMessages, setTransientMessages] = useState<ChatMessage[]>([]);

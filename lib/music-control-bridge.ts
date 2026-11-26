@@ -9,6 +9,9 @@ export type MusicControlSnapshot = {
     playMode: PlayMode;
     queue: MusicTrack[];
     volume: number;
+    /** 合并功能补齐：当前身份标识与选中曲目。 */
+    identityId?: string;
+    selectedTrack?: MusicTrack | null;
 };
 
 export type MusicControlBridge = {

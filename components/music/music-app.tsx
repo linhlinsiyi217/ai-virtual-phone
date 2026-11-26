@@ -31,7 +31,13 @@ import {
     MUSIC_BG_EVENT, type MusicBgConfig, type MusicPlayerBgMode,
 } from "@/lib/music-bg";
 
-type Props = { onClose: () => void };
+type Props = {
+    onClose: () => void;
+    /** 合并功能补齐：一起听入口透传。 */
+    initialTogether?: boolean;
+    listeningSessionId?: string;
+    headerAccessory?: import("react").ReactNode;
+};
 type TabId = "recommend" | "mine" | "search" | "local";
 
 export default function MusicApp({ onClose }: Props) {

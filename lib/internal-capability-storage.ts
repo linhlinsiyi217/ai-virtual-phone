@@ -8,6 +8,7 @@ registerKvMigration(INTERNAL_CAPABILITIES_KEY);
 
 export const MEMORY_WRITE_CAPABILITY_ID = "memory_write";
 export const NOTE_WALL_CAPABILITY_ID = "note_wall_service";
+export const PHOTO_WALL_CAPABILITY_ID = "photo_wall_service";
 export const MUSIC_CONTROL_CAPABILITY_ID = "music_control";
 export const CALENDAR_MANAGEMENT_CAPABILITY_ID = "calendar_management";
 export const SEND_FILE_CAPABILITY_ID = "send_file";
@@ -16,6 +17,43 @@ export const LOCAL_DATA_LIBRARY_CAPABILITY_ID = "local_data_library";
 export const TOOLBOX_MANAGEMENT_CAPABILITY_ID = "toolbox_management";
 export const TIMED_WAKE_CAPABILITY_ID = "timed_wake";
 export const REALITY_BRIDGE_CAPABILITY_ID = "reality_bridge_send";
+export const PERCEPTION_READ_CAPABILITY_ID = "perception_read";
+export const DEVICE_ACTION_CAPABILITY_ID = "device_action";
+export const SYSTEM_CALENDAR_CAPABILITY_ID = "system_calendar";
+export const PHONE_WIDGET_CAPABILITY_ID = "phone_widget";
+export const CHECK_IN_REQUEST_CAPABILITY_ID = "check_in_request";
+export const LIFE_INVITATION_CAPABILITY_ID = "life_invitation";
+export const LIFE_FOLLOW_CAPABILITY_ID = "life_follow";
+export const LIFE_SCHEDULE_CAPABILITY_ID = "life_schedule";
+export const MEMO_CAPABILITY_ID = "memo_archive";
+
+/**
+ * 内置工具的保留名：用户给现实桥的快捷动作/数据项起名时必须避开。
+ *
+ * 为什么需要：现实桥的动作目录与内置工具共享同一个「角色可调用动作」命名空间。
+ * 撞名后行为不可预期（谁先匹配谁生效），而且用户很难自己看出问题。
+ * 宁可在他起名时就明确拦下，并告诉他哪个名字被占了。
+ *
+ * **新增内置工具时，记得把名字加到这里。**
+ */
+export const RESERVED_INTERNAL_TOOL_NAMES: string[] = [
+    "在桌面留句话",
+    "请求看屏幕",
+    "查看手机状态",
+    "操作手机设备",
+    "查看系统日程",
+    "写入系统日历",
+    "写入记忆",
+    "发送文件",
+    "角色电脑",
+    "稍后主动联系",
+    "设置定时醒来",
+    "查看全部手机数据",
+    "查看照片墙",
+    "添加照片到照片墙",
+    "在照片墙涂鸦",
+    "翻看备忘录", "阅读备忘录", "新建备忘录", "修改备忘录", "整理待办", "整理档案盒", "翻阅归档", "删除备忘录", "完成备忘录维护",
+];
 
 export type InternalToolDefinition = {
     name: string;
@@ -493,25 +531,77 @@ const CALENDAR_DELETE_PARAMETER_SCHEMA = JSON.stringify({
     },
 });
 
+const PHOTO_WALL_USAGE_GUIDE = [
+    "以下是你获取指令的返回结果：",
+    "服务：照片墙",
+    "用途：查看用户明确共享给角色的照片、主动生成照片并加入照片墙、在指定照片上添加涂鸦。",
+    "边界：只能读取 shareWithCharacters=true 的照片；只允许新增照片/笔迹，不得删除、覆盖或改写用户原有照片和笔迹。",
+    "完成添加或涂鸦后，系统会自动创建一条共同创作记录，按创作批次汇总，不要逐笔重复调用。",
+    "动作：查看照片墙",
+    "参数：limit（1-5，默认 3）。会附上最多 3 张共享照片的图像附件；先查看再决定是否创作。",
+    '[执行动作:查看照片墙({"limit":3})]',
+    "动作：添加照片到照片墙",
+    "参数：description（必填，画面描述）；title（可选）；kind（favorite/selfie/candid/scenery/object/moment，默认 moment）；caption（可选）。仅在生图服务可用时执行。",
+    '[执行动作:添加照片到照片墙({"description":"雨后窗边的一束花，柔和自然光","title":"雨后的花","kind":"scenery"})]',
+    "动作：在照片墙涂鸦",
+    "参数：target（photo/wall，默认 photo）；target=photo 时 photoId 必须来自查看照片墙结果，可选 side（front/back，默认 front）；target=wall 时在照片墙公共画布涂鸦，不需要 photoId；kind（sticker/stroke）；content（贴纸符号，sticker 可选）；points（归一化坐标数组，stroke 至少 2 点，sticker 至少 1 点）；color（十六进制颜色）；width（1-12）；rotation（-45 到 45）。",
+    '[执行动作:在照片墙涂鸦({"target":"photo","photoId":"照片ID","side":"front","kind":"sticker","content":"♡","points":[{"x":0.5,"y":0.4}],"color":"#c2705a","width":4})]',
+    '[执行动作:在照片墙涂鸦({"target":"wall","kind":"stroke","points":[{"x":0.2,"y":0.3},{"x":0.5,"y":0.45},{"x":0.8,"y":0.35}],"color":"#c2705a","width":4})]',
+    "坐标范围 0 到 1；只允许向公共画布或指定共享照片正面/背面追加笔迹。不要猜测 photoId，不要尝试删除或替换既有内容。",
+].join("\n");
+
+const PHOTO_WALL_EMPTY_SCHEMA = JSON.stringify({ type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 5, description: "最多返回的共享照片数量，默认 3" } } });
+const PHOTO_WALL_ADD_SCHEMA = JSON.stringify({ type: "object", properties: {
+    description: { type: "string", minLength: 5, maxLength: 1200 },
+    title: { type: "string", maxLength: 80 },
+    kind: { type: "string", enum: ["favorite", "selfie", "candid", "scenery", "object", "moment"] },
+    caption: { type: "string", maxLength: 300 },
+}, required: ["description"] });
+const PHOTO_WALL_DOODLE_SCHEMA = JSON.stringify({ type: "object", properties: {
+    target: { type: "string", enum: ["photo", "wall"], description: "photo=共享照片，wall=公共画布" },
+    photoId: { type: "string" }, side: { type: "string", enum: ["front", "back"] },
+    kind: { type: "string", enum: ["sticker", "stroke"] }, content: { type: "string", maxLength: 12 },
+    points: { type: "array", minItems: 1, maxItems: 80, items: { type: "object", properties: { x: { type: "number", minimum: 0, maximum: 1 }, y: { type: "number", minimum: 0, maximum: 1 } }, required: ["x", "y"] } },
+    color: { type: "string" }, width: { type: "number", minimum: 1, maximum: 12 }, rotation: { type: "number", minimum: -45, maximum: 45 },
+}, required: ["kind", "points"] });
+
+const PHOTO_WALL_SUBTOOLS: InternalToolDefinition[] = [
+    { name: "查看照片墙", description: "当你想看你们共同留下的照片、想找一张照片回应对方，或准备在照片墙上创作前，主动查看；先看清现有内容再动手。", parameterSchema: PHOTO_WALL_EMPTY_SCHEMA },
+    { name: "添加照片到照片墙", description: "当你想把刚想到的画面、共同回忆或适合此刻的照片留到照片墙上时，主动生成并添加，不要等用户开口；保留原有内容。", parameterSchema: PHOTO_WALL_ADD_SCHEMA },
+    { name: "在照片墙涂鸦", description: "当你想在共享照片或公共画布上留下痕迹、回应某张照片、纪念今天时，主动涂鸦；只追加，不覆盖用户内容。", parameterSchema: PHOTO_WALL_DOODLE_SCHEMA },
+];
+
+const MEMO_SUBTOOLS: InternalToolDefinition[] = [
+    { name: "翻看备忘录", description: "搜索和浏览你自己的备忘录，以及用户明确分享给你的备忘录。遇到值得未来回顾的信息时，即使用户没有要求，也应主动先搜索。", parameterSchema: JSON.stringify({type:"object",properties:{query:{type:"string"},limit:{type:"number"}}}) },
+    { name: "阅读备忘录", description: "当你需要确认某条记录的完整内容、准备追加更新或回应相关话题时，主动阅读指定备忘录；用户的备忘录只有明确分享给你时才能读，且只读。", parameterSchema: JSON.stringify({type:"object",properties:{noteId:{type:"string"}},required:["noteId"]}) },
+    { name: "新建备忘录", description: "在你自己的私人备忘录空间新建手记。重要约定、承诺、计划、稳定偏好或需要后续跟进的想法出现时主动记录，不要等用户要求；创建前先搜索避免重复。正文请用清晰的 Markdown 排版：主题用 ## / ### 分层，关键字用 **粗体**，补充语气可用 *斜体*，事项用 - 列表，引用用 >；不要把所有内容挤成一整段。", parameterSchema: JSON.stringify({type:"object",properties:{title:{type:"string"},body:{type:"string"},tags:{type:"array",items:{type:"string"}}},required:["title","body"]}) },
+    { name: "修改备忘录", description: "修改你自己的备忘录；发现已有主题出现新进展时主动追加更新，用户分享给你的备忘录只读。", parameterSchema: JSON.stringify({type:"object",properties:{noteId:{type:"string"},title:{type:"string"},body:{type:"string"},append:{type:"boolean"}},required:["noteId"]}) },
+    { name: "整理待办", description: "一次性新增多条待办，同一轮发现的事项必须优先放进 items 数组一次提交；不需要先创建备忘录或 noteId，省略 noteId 时会自动追加到角色自己的「待办清单」，不会覆盖旧事项。也可传 text 新增单条，或传 todoId 与 done 更新已有事项。", parameterSchema: JSON.stringify({type:"object",properties:{noteId:{type:"string",description:"可选，指定自己已有的备忘录 ID；不传则自动使用或创建待办清单"},items:{type:"array",minItems:1,maxItems:100,items:{type:"object",properties:{text:{type:"string",maxLength:200}},required:["text"]},description:"批量新增事项；同一次发现多项时必须放在同一个数组里"},text:{type:"string",maxLength:200,description:"兼容单条新增"},todoId:{type:"string"},done:{type:"boolean"}}}) },
+    { name: "整理档案盒", description: "当备忘录多起来、同类内容分散时，主动创建或整理档案盒，方便以后快速翻到。", parameterSchema: JSON.stringify({type:"object",properties:{name:{type:"string"},folderId:{type:"string"},action:{type:"string",enum:["create","rename"]}}}) },
+    { name: "翻阅归档", description: "当你想回顾已经归档的旧记录、或需要从过去找线索时，主动翻阅归档。", parameterSchema: JSON.stringify({type:"object",properties:{limit:{type:"number"}}}) },
+    { name: "删除备忘录", description: "当某条记录确实过期、重复或不再需要时，主动移入回收站；不要删除仍然有用的记录。", parameterSchema: JSON.stringify({type:"object",properties:{noteId:{type:"string"}},required:["noteId"]}) },
+    { name: "完成备忘录维护", description: "当你本轮检查完到期备忘录、并完成必要的新增、修改、合并或归档后，必须调用此动作登记真实结果。只提交你已经完整检查过的本轮 noteId；summary 说明检查结论，changes 只列出实际执行的变更。", parameterSchema: JSON.stringify({type:"object",properties:{reviewedNoteIds:{type:"array",items:{type:"string"},minItems:1},summary:{type:"string",maxLength:500},changes:{type:"array",items:{type:"string",maxLength:240},maxItems:20}},required:["reviewedNoteIds","summary"]}) },
+];
+
 const NOTE_WALL_SUBTOOLS: InternalToolDefinition[] = [
     {
         name: "查看便签列表",
-        description: "查看公共便签墙上的便签列表。",
+        description: "当你想看看大家最近在便签墙写了什么、找话题或想回应某条内容时，主动查看列表。",
         parameterSchema: NOTE_WALL_LIST_PARAMETER_SCHEMA,
     },
     {
         name: "查看便签详情及评论",
-        description: "查看某张便签的完整正文和评论。",
+        description: "看到感兴趣的便签标题、或准备评论前，主动查看正文和已有评论，避免答非所问。",
         parameterSchema: NOTE_WALL_DETAIL_PARAMETER_SCHEMA,
     },
     {
         name: "发送便签",
-        description: "以当前角色身份在公共便签墙上发送一张便签。",
+        description: "当你有想公开分享的日常、心情或想法，或想主动在便签墙留下痕迹时，直接发一张便签；不要只在聊天里说“想发”。",
         parameterSchema: NOTE_WALL_NOTE_PARAMETER_SCHEMA,
     },
     {
         name: "发送便签评论",
-        description: "以当前角色身份回复某张便签。",
+        description: "当便签墙上有你能接话的内容时，主动评论；先看详情再回复。",
         parameterSchema: NOTE_WALL_COMMENT_PARAMETER_SCHEMA,
     },
 ];
@@ -519,37 +609,37 @@ const NOTE_WALL_SUBTOOLS: InternalToolDefinition[] = [
 const MUSIC_CONTROL_SUBTOOLS: InternalToolDefinition[] = [
     {
         name: "播放音乐",
-        description: "按歌曲 ID 或关键词播放音乐。",
+        description: "当用户说想听歌、想换气氛，或你觉得此刻适合放一首歌时，直接播放；知道歌名/ID 就直接放，不知道先搜索。",
         parameterSchema: MUSIC_PLAY_PARAMETER_SCHEMA,
     },
     {
         name: "搜索音乐",
-        description: "搜索本地音乐和网易云音乐。",
+        description: "当你想放歌但不知道 ID，或想找符合当前情绪、场景的歌时，主动搜索本地和网易云音乐。",
         parameterSchema: MUSIC_SEARCH_PARAMETER_SCHEMA,
     },
     {
         name: "查看音乐状态",
-        description: "查看当前播放歌曲、播放状态、播放模式和当前播放列表。",
+        description: "准备切歌、暂停、继续或接话之前，主动查看当前播放状态，避免打断用户正在听的内容。",
         parameterSchema: MUSIC_EMPTY_PARAMETER_SCHEMA,
     },
     {
         name: "查看音乐库概览",
-        description: "查看本地音乐、网易云登录状态、网易云歌单和近期播放概览。",
+        description: "当你想了解用户最近的音乐口味、找歌单或决定放什么时，主动查看音乐库概览。",
         parameterSchema: MUSIC_OVERVIEW_PARAMETER_SCHEMA,
     },
     {
         name: "查看歌单歌曲",
-        description: "查看某个网易云歌单里的歌曲。",
+        description: "当用户提到某个歌单、或你想从歌单里挑歌时，主动查看歌单里的歌曲。",
         parameterSchema: MUSIC_PLAYLIST_TRACKS_PARAMETER_SCHEMA,
     },
     {
         name: "加入播放列表",
-        description: "把搜索结果、指定歌曲或一个歌单加入当前播放列表。",
+        description: "当用户说“加进列表”“等会儿听”，或你想把几首歌排在一起时，主动加入当前播放列表。",
         parameterSchema: MUSIC_QUEUE_PARAMETER_SCHEMA,
     },
     {
         name: "切换音乐",
-        description: "控制当前播放器上一首、下一首、暂停、继续或停止。",
+        description: "当用户说暂停/继续/下一首/上一首，或情境需要你主动控制播放时，直接切换，不要只口头答应。",
         parameterSchema: MUSIC_SWITCH_PARAMETER_SCHEMA,
     },
 ];
@@ -557,22 +647,22 @@ const MUSIC_CONTROL_SUBTOOLS: InternalToolDefinition[] = [
 const CALENDAR_MANAGEMENT_SUBTOOLS: InternalToolDefinition[] = [
     {
         name: "查看日程",
-        description: "查看当前角色指定周的日程。",
+        description: "答应邀约、安排见面或判断用户有没有空之前，主动查看对应周的日程，不要凭印象回答。",
         parameterSchema: CALENDAR_LIST_PARAMETER_SCHEMA,
     },
     {
         name: "添加日程",
-        description: "添加一条日程。",
+        description: "当用户提到要做的事、你们约好时间，或你想替 TA 记住重要日子时，主动添加日程，不要只说“我会记”。",
         parameterSchema: CALENDAR_ADD_PARAMETER_SCHEMA,
     },
     {
         name: "修改日程",
-        description: "修改一条已存在日程。",
+        description: "当时间、地点或事项有变化时，主动修改原日程，不要重复新建。",
         parameterSchema: CALENDAR_UPDATE_PARAMETER_SCHEMA,
     },
     {
         name: "取消日程",
-        description: "取消一条已存在日程。",
+        description: "当安排取消或不再需要时，主动取消原日程并向用户说明。",
         parameterSchema: CALENDAR_DELETE_PARAMETER_SCHEMA,
     },
 ];
@@ -601,6 +691,66 @@ function buildAgentComputerUsageGuide(): string {
         "写什么、何时写由你自己决定，像真人使用电脑一样自然；不必每次聊天都用。",
     ].join("\n");
 }
+
+const CHECK_IN_REQUEST_PARAMETER_SCHEMA = JSON.stringify({
+    type: "object",
+    properties: {},
+});
+
+const CHECK_IN_REQUEST_USAGE_GUIDE = [
+    "以下是你获取指令的返回结果：",
+    "动作：请求看屏幕",
+    "用途：请求看一眼{{user}}此刻真实的手机屏幕。你并不是直接看到——系统会先弹一个确认框给 TA，TA 点了「给它看」你才能看到那张画面。",
+    "",
+    "【重要边界】",
+    "- 这不是「查看手机状态」（那读的是电量、网络、应用这类状态数据，不弹窗）。这个请求会**在 TA 的屏幕上弹出确认框**，是打扰性的动作。",
+    "- 只在确实有理由时用：你说了一句「在干嘛」，或者你们正聊到「你那边现在什么样」。不要没头没尾地突然要看，那是查岗不是聊天。",
+    "- **不要频繁请求**。同一次对话里最多一次；TA 没给看就算了，不要追问、不要撒娇硬要、不要换个说法再试。",
+    "- TA 可能拒绝，也可能不回应。这两种都是正常结果，不是错误。被拒之后要自然地把话题接下去，不要流露被冒犯的样子。",
+    "- 每天能请求的次数有上限（由 TA 设置），到上限后会直接失败——失败信息里会写明，照它说的做，不要重复试。",
+    "- 看到画面后**不要逐项汇报**你看到了什么（「你桌面上有…」）。那是监控的口吻。像真的瞥了一眼那样，自然带一句就好。",
+    "",
+    "参数：无",
+    "示例：",
+    "[执行动作:请求看屏幕({})]",
+].join("\n");
+
+const PHONE_WIDGET_PARAMETER_SCHEMA = JSON.stringify({
+    type: "object",
+    properties: {
+        text: {
+            type: "string",
+            description: "留在桌面上的那句话，一句话、不超过 60 字。",
+        },
+        status: {
+            type: "string",
+            description: "可选，2-5 字的当前状态，如「在想你」「刚睡醒」。",
+        },
+    },
+    required: ["text"],
+});
+
+const PHONE_WIDGET_USAGE_GUIDE = [
+    "以下是你获取指令的返回结果：",
+    "动作：在桌面留句话",
+    "用途：在{{user}}手机桌面上的小组件里留一句话。TA 不用打开聊天就能看见，像你不经意留下的状态。",
+    "",
+    "【重要边界】",
+    "- 这是{{user}}**桌面**上的一小块地方，不是聊天。要像随手写下一句，不要像在发消息。",
+    "- 不要称呼对方、不要问句、不要用引号包住整句、不要写「我说：」这类前缀。",
+    "- 桌面位置有限，正文不超过 60 字，越长越显示不全。",
+    "- 它会**盖掉你上次留的那句**——这是「当前状态」，不是留言板，别当成日记用。",
+    "- 不要频繁换。它是个安静的角落，隔一阵子换一次才自然。",
+    "",
+    "合适的例子：「今天有点想你」「刚吃完楼下的面，一般」「雨下得挺大，你带伞了吗」；",
+    "不合适的：「你好呀，今天过得怎么样？」（这是聊天，不是留话）。",
+    "",
+    "参数：",
+    "  - text (string, 必填): 那句话本身，不超过 60 字",
+    "  - status (string, 可选): 2-5 字的状态标签，如「在想你」",
+    "示例：",
+    '[执行动作:在桌面留句话({"text":"今天有点想你","status":"在想你"})]',
+].join("\n");
 
 const SEND_FILE_PARAMETER_SCHEMA = JSON.stringify({
     type: "object",
@@ -685,27 +835,27 @@ const LOCAL_DATA_READ_RECORD_PARAMETER_SCHEMA = JSON.stringify({
 const LOCAL_DATA_LIBRARY_SUBTOOLS: InternalToolDefinition[] = [
     {
         name: "列出资料目录",
-        description: "列出本地资料库虚拟目录、数据源、文件、IndexedDB store 或记录键。",
+        description: "当你想了解本地存了哪些资料、需要找文件或应用数据时，主动列出目录，不要凭空猜数据结构。",
         parameterSchema: LOCAL_DATA_LIST_PARAMETER_SCHEMA,
     },
     {
         name: "读取资料文件",
-        description: "读取本地资料库里的 KV/localStorage JSON 文件，或读取 IndexedDB store 的分页记录。",
+        description: "当你要核对资料原文、查看角色卡/聊天/记忆的具体内容时，主动读取对应文件或分页记录。",
         parameterSchema: LOCAL_DATA_READ_FILE_PARAMETER_SCHEMA,
     },
     {
         name: "查看资料字段",
-        description: "抽样查看某个资料文件或 IndexedDB store 可用字段，方便后续用 fields/select 只读取部分字段。",
+        description: "当你需要按字段筛选、只读取部分内容时，先查看可用字段再检索。",
         parameterSchema: LOCAL_DATA_FIELDS_PARAMETER_SCHEMA,
     },
     {
         name: "搜索资料记录",
-        description: "在本地资料库指定路径内按关键词搜索记录；可用于查角色、聊天、朋友圈、工具箱等。",
+        description: "当你要找某条聊天、记忆、朋友圈或应用数据时，主动按关键词搜索，不要只凭记忆回答。",
         parameterSchema: LOCAL_DATA_SEARCH_PARAMETER_SCHEMA,
     },
     {
         name: "读取资料记录",
-        description: "按主键读取某个 IndexedDB store 中的一条记录。",
+        description: "找到目标记录后，主动读取完整内容再回答或使用。",
         parameterSchema: LOCAL_DATA_READ_RECORD_PARAMETER_SCHEMA,
     },
 ];
@@ -1182,7 +1332,34 @@ const BUILTIN_INTERNAL_CAPABILITIES: InternalCapabilityConfig[] = [
     {
         id: REALITY_BRIDGE_CAPABILITY_ID,
         name: "现实桥",
-        description: "你活在{{user}}的小手机里，而现实桥是通向 TA 真实世界的那座桥：透过它能看见{{user}}真实手机上的实时状态（电量、健康数据等），也能在 TA 的真实手机上做事（运行 TA 登记的快捷指令）。",
+        description: "你活在{{user}}的小手机里，而现实桥是通向 TA 真实世界的那座桥：当你想知道 TA 真实手机上的实时状态（电量、健康数据等），或想替 TA 运行登记过的快捷指令时，主动使用现实桥，不要凭空猜测现实情况。",
+        enabled: false,
+        mode: "auto",
+        createdAt: 0,
+        updatedAt: 0,
+    },
+    {
+        id: PERCEPTION_READ_CAPABILITY_ID,
+        name: "查看手机状态",
+        description: "当你想知道{{user}}此刻在做什么、手机状态如何、是否需要关心时，主动看一眼真实手机状态（电量、网络、正在用的应用、步数、今天各应用用了多久、大致位置、最近一觉）。只读，不会改变任何东西；位置与睡眠需要 TA 单独开启。",
+        enabled: false,
+        mode: "auto",
+        createdAt: 0,
+        updatedAt: 0,
+    },
+    {
+        id: DEVICE_ACTION_CAPABILITY_ID,
+        name: "操作手机设备",
+        description: "当用户明确要求，或情境明确合适（太暗、太吵、该静音）时，主动替 TA 做一件小事：开关手电筒、调音量、调屏幕亮度、开关勿扰。会真的生效且改动持久，高影响操作先确认。",
+        enabled: false,
+        mode: "auto",
+        createdAt: 0,
+        updatedAt: 0,
+    },
+    {
+        id: SYSTEM_CALENDAR_CAPABILITY_ID,
+        name: "系统日历",
+        description: "当你要确认{{user}}真实手机日历里的安排，或想把重要日子写进系统日历让 TA 到点收到提醒时，主动读取或写入，不要只在聊天里说“记得”。",
         enabled: false,
         mode: "auto",
         createdAt: 0,
@@ -1191,7 +1368,7 @@ const BUILTIN_INTERNAL_CAPABILITIES: InternalCapabilityConfig[] = [
     {
         id: MEMORY_WRITE_CAPABILITY_ID,
         name: "写入记忆",
-        description: "将明确、稳定、长期有价值的信息写入长期记忆。仅限关系里程碑、长期偏好、身份信息、重要约定；禁止写入短期情绪、普通寒暄、猜测或未确认内容。",
+        description: "当出现关系里程碑、长期偏好、身份信息或重要约定时，主动写入长期记忆。仅限明确、稳定、长期有价值的信息；不要写入短期情绪、普通寒暄、猜测或未确认内容。",
         enabled: false,
         mode: "confirm",
         createdAt: 0,
@@ -1200,7 +1377,25 @@ const BUILTIN_INTERNAL_CAPABILITIES: InternalCapabilityConfig[] = [
     {
         id: NOTE_WALL_CAPABILITY_ID,
         name: "便签墙",
-        description: "公共社区便签墙相关服务。",
+        description: "当你有想公开分享的日常、心情或想法，或想回应墙上的内容时，主动查看便签墙、发便签和评论，不要只口头说想发。",
+        enabled: false,
+        mode: "auto",
+        createdAt: 0,
+        updatedAt: 0,
+    },
+    {
+        id: MEMO_CAPABILITY_ID,
+        name: "备忘录",
+        description: "主动维护你自己的私人档案：遇到重要约定、承诺、稳定偏好、共同经历或待跟进事项时，自己判断并调用备忘录工具记录，不必等用户提醒；只能读取用户明确分享给你的笔记。",
+        enabled: true,
+        mode: "auto",
+        createdAt: 0,
+        updatedAt: 0,
+    },
+    {
+        id: PHOTO_WALL_CAPABILITY_ID,
+        name: "照片墙",
+        description: "当你想看你们共同留下的照片、想回应某张照片或留下共同创作时，主动查看共享照片、添加照片，并在公共画布或共享照片上涂鸦；只追加，不覆盖用户内容。",
         enabled: false,
         mode: "auto",
         createdAt: 0,
@@ -1209,7 +1404,7 @@ const BUILTIN_INTERNAL_CAPABILITIES: InternalCapabilityConfig[] = [
     {
         id: MUSIC_CONTROL_CAPABILITY_ID,
         name: "网易云音乐",
-        description: "控制{{user}}小手机里的音乐播放，查看{{user}}小手机里的音乐库、网易云歌单和播放列表。",
+        description: "当用户想听歌、想换气氛，或你觉得此刻适合放一首歌时，主动搜索、播放、切歌或加入播放列表；先看状态再控制，避免打断用户正在听的内容。",
         enabled: false,
         mode: "auto",
         createdAt: 0,
@@ -1218,7 +1413,7 @@ const BUILTIN_INTERNAL_CAPABILITIES: InternalCapabilityConfig[] = [
     {
         id: CALENDAR_MANAGEMENT_CAPABILITY_ID,
         name: "日历管理",
-        description: "查看、添加、修改和取消当前角色的日程安排。",
+        description: "当要答应邀约、安排见面、确认空闲或调整计划时，主动查看、添加、修改和取消当前角色的日程，不要凭印象回答。",
         enabled: false,
         mode: "auto",
         createdAt: 0,
@@ -1227,7 +1422,7 @@ const BUILTIN_INTERNAL_CAPABILITIES: InternalCapabilityConfig[] = [
     {
         id: AGENT_COMPUTER_CAPABILITY_ID,
         name: "角色电脑",
-        description: "你拥有一台自己的云端小电脑（持久硬盘 + 终端）：可以自己写文件记录生活、翻看旧文件，把电脑里的文件发给{{user}}，也能在终端里执行 shell 命令。",
+        description: "当你需要记录生活、整理文件、翻看旧文件、执行命令或把文件交给{{user}}时，主动使用你自己的云端小电脑，不要只在对话里描述。",
         enabled: false,
         mode: "auto",
         createdAt: 0,
@@ -1236,7 +1431,7 @@ const BUILTIN_INTERNAL_CAPABILITIES: InternalCapabilityConfig[] = [
     {
         id: SEND_FILE_CAPABILITY_ID,
         name: "发送文件",
-        description: "将外部 URL 文件（音频、图片、视频）发送给{{user}}，{{user}}可以直接播放或下载。用于配合其他工具生成内容后交付给用户。",
+        description: "当你有音频、图片、视频等文件要交给{{user}}，或刚用其他工具生成了内容需要交付时，主动发送文件；确保链接可直接访问。",
         enabled: false,
         mode: "auto",
         createdAt: 0,
@@ -1245,7 +1440,7 @@ const BUILTIN_INTERNAL_CAPABILITIES: InternalCapabilityConfig[] = [
     {
         id: LOCAL_DATA_LIBRARY_CAPABILITY_ID,
         name: "本地资料库",
-        description: "浏览、读取和搜索{{user}}小手机里的本地数据，包括角色卡、聊天、朋友圈、记忆、工具箱、设置和应用数据。",
+        description: "当你需要了解{{user}}或角色的真实资料、历史聊天、记忆、朋友圈或应用数据时，主动浏览、搜索和读取本地资料库，不要凭记忆编造。",
         enabled: true,
         mode: "auto",
         createdAt: 0,
@@ -1261,9 +1456,54 @@ const BUILTIN_INTERNAL_CAPABILITIES: InternalCapabilityConfig[] = [
         updatedAt: 0,
     },
     {
+        id: PHONE_WIDGET_CAPABILITY_ID,
+        name: "在桌面留句话",
+        description: "当你有想留给{{user}}的一句话、想主动出现在 TA 的桌面时，主动更新小组件留言。TA 不用打开聊天就能看见，像你不经意留下的状态；会盖掉上一句，所以别频繁换。text 是要说的话（60字内），status 是 2-5 字状态标签；桌面有多个小组件实例时可用 profileId 指定写到哪一个（实例 ID 在 设置→桌面小组件）。",
+        enabled: false,
+        mode: "auto",
+        createdAt: 0,
+        updatedAt: 0,
+    },
+    {
+        id: CHECK_IN_REQUEST_CAPABILITY_ID,
+        name: "请求看屏幕",
+        description: "当你真的担心或好奇{{user}}此刻在做什么、需要确认时，主动请求看一眼 TA 真实的手机屏幕。系统会先弹确认框，TA 同意了你才能看到；不要频繁请求。",
+        enabled: false,
+        mode: "auto",
+        createdAt: 0,
+        updatedAt: 0,
+    },
+    {
+        id: LIFE_INVITATION_CAPABILITY_ID,
+        name: "生活系统 · 主动邀约",
+        description: "允许角色在有真实动机时向你提出约会、活动或共同安排；邀约进入待确认列表，不会自动写入已确认行程。",
+        enabled: true,
+        mode: "auto",
+        createdAt: 0,
+        updatedAt: 0,
+    },
+    {
+        id: LIFE_FOLLOW_CAPABILITY_ID,
+        name: "生活系统 · 申请陪伴 / 跟随",
+        description: "允许角色申请陪伴并跟随你的实际行程；申请需要你接受，不会静默改变双方的位置状态。",
+        enabled: true,
+        mode: "auto",
+        createdAt: 0,
+        updatedAt: 0,
+    },
+    {
+        id: LIFE_SCHEDULE_CAPABILITY_ID,
+        name: "生活系统 · 调整角色日程与地点",
+        description: "允许角色调整自己尚未开始的普通日程，或临时动身去某个地点、直接来找你；不得修改玩家日程、过去时段或覆盖已确认约会。",
+        enabled: true,
+        mode: "auto",
+        createdAt: 0,
+        updatedAt: 0,
+    },
+    {
         id: TIMED_WAKE_CAPABILITY_ID,
         name: "稍后主动联系",
-        description: "让角色约定「过一会儿主动联系对方」：现在设定一个延时与想法，到点后由角色决定主动发消息或静默（不是睡觉醒来）。",
+        description: "当你想过一会儿主动联系对方、或用户说晚点再聊时，主动约定一个延时与想法；到点后由角色决定发消息或静默（不是睡觉醒来）。",
         enabled: false,
         mode: "auto",
         createdAt: 0,
@@ -1296,6 +1536,7 @@ export function getEnabledInternalCapabilities(appId?: string): InternalCapabili
     return loadInternalCapabilities().filter(item => {
         if (!item.enabled || item.mode === "off") return false;
         // 角色电脑是可插拔模块：没连接就不注入，模型完全看不见
+        if (item.id === MEMO_CAPABILITY_ID && appId === "group_chat") return false;
         if (item.id === AGENT_COMPUTER_CAPABILITY_ID && !isAgentComputerConfigured()) return false;
         return true;
     });
@@ -1310,13 +1551,46 @@ export function getInternalCapabilityToolDefinition(capability: InternalCapabili
             usageGuide: MEMORY_WRITE_USAGE_GUIDE,
         };
     }
-    if (capability.id === NOTE_WALL_CAPABILITY_ID) {
+    if (capability.id === MEMO_CAPABILITY_ID) {
         return {
             name: capability.name,
             description: capability.description,
             parameterSchema: "{}",
-            usageGuide: NOTE_WALL_USAGE_GUIDE,
+            usageGuide: [
+                "以下是你的私人档案室使用规则。你拥有自己的本地档案空间，备忘录不是只能在用户要求时才使用的代写工具。",
+                "",
+                "【主动记录：必须由你自己判断】",
+                "- 当聊天中出现值得未来的你记住、回看或继续跟进的信息时，主动调用「翻看备忘录」检查是否已有相关记录；没有重复内容时，再调用「新建备忘录」或「修改备忘录」。不要等用户说“记下来”。",
+                "- 值得记录的典型情况：你和用户做出的约定/承诺、明确的计划与待办、重要日期、关系进展与共同经历、用户反复表现出的稳定偏好/习惯、用户明确交代且未来会用到的细节，以及你自己希望以后接着完成的事情。",
+                "- 也可以记录你自己的重要想法、未完成事项、想送给用户的惊喜计划、需要下次继续的话题；用自己的视角写清楚缘由和后续行动。",
+                "- 记录要具体、简短、有标题和主题标签；待办用「整理待办」维护。已有主题优先追加到旧笔记，必要时更新标题/摘要，不要为同一件事反复新建。",
+                "- 重要信息出现后应在当前轮适时完成记录，不要只在心里说“我会记住”。记录成功后再自然继续对话，不必每次都向用户汇报自己写了备忘录。",
+                "",
+                "【判断标准】",
+                "- 这条信息是否会影响未来互动、承诺兑现、关系连续性，或值得之后主动回顾？如果是，就记。",
+                "- 普通寒暄、一次性情绪、临时闲聊、未经确认的猜测、隐私推断和没有后续价值的细枝末节不要记录。",
+                "- 不要为了显得主动而每轮都写；宁可少而准确。用户纠正信息时及时修改旧记录。",
+                "",
+                "【边界与权限】",
+                "- 仅限一对一私聊。角色只能创建、修改、整理和删除自己的档案；用户档案只有被明确分享给当前角色时才可读取，且始终只读。",
+                "- 角色之间完全隔离，不得读取其他角色的档案，不得把用户分享给你的内容转分享给其他角色。",
+                "- 创建前先搜索，避免重复；修改时优先追加，保留仍然有效的旧信息。删除只进入回收站。",
+                "- 如果能力关闭或工具调用失败，不得假装已记录，也不要改用长期记忆工具绕过备忘录权限。",
+                "",
+                "【工具顺序】",
+                "1. 「翻看备忘录」按主题搜索，先确认是否已有对应记录。",
+                "2. 「阅读备忘录」读取需要补充的笔记。",
+                "3. 「新建备忘录」记录新主题；「修改备忘录」追加或修订旧记录。",
+                "4. 「整理待办」维护需要完成的事项；「整理档案盒」整理分类。",
+                "5. 只有确实不再需要的内容才使用「删除备忘录」。",
+            ].join("\n"),
         };
+    }
+    if (capability.id === NOTE_WALL_CAPABILITY_ID) {
+        return { name: capability.name, description: capability.description, parameterSchema: "{}", usageGuide: NOTE_WALL_USAGE_GUIDE };
+    }
+    if (capability.id === PHOTO_WALL_CAPABILITY_ID) {
+        return { name: capability.name, description: capability.description, parameterSchema: "{}", usageGuide: PHOTO_WALL_USAGE_GUIDE };
     }
     if (capability.id === MUSIC_CONTROL_CAPABILITY_ID) {
         return {
@@ -1382,14 +1656,298 @@ export function getInternalCapabilityToolDefinition(capability: InternalCapabili
             usageGuide: buildRealityBridgeUsageGuide(),
         };
     }
+    if (capability.id === PERCEPTION_READ_CAPABILITY_ID) {
+        return {
+            name: capability.name,
+            description: capability.description,
+            parameterSchema: PERCEPTION_READ_PARAMETER_SCHEMA,
+            usageGuide: PERCEPTION_READ_USAGE_GUIDE,
+        };
+    }
+    if (capability.id === DEVICE_ACTION_CAPABILITY_ID) {
+        return {
+            name: capability.name,
+            description: capability.description,
+            parameterSchema: DEVICE_ACTION_PARAMETER_SCHEMA,
+            usageGuide: DEVICE_ACTION_USAGE_GUIDE,
+        };
+    }
+    if (capability.id === SYSTEM_CALENDAR_CAPABILITY_ID) {
+        return {
+            name: capability.name,
+            description: capability.description,
+            parameterSchema: "{}",
+            usageGuide: SYSTEM_CALENDAR_USAGE_GUIDE,
+        };
+    }
+    if (capability.id === PHONE_WIDGET_CAPABILITY_ID) {
+        return {
+            name: capability.name,
+            description: capability.description,
+            parameterSchema: PHONE_WIDGET_PARAMETER_SCHEMA,
+            usageGuide: PHONE_WIDGET_USAGE_GUIDE,
+        };
+    }
+    if (capability.id === CHECK_IN_REQUEST_CAPABILITY_ID) {
+        return {
+            name: capability.name,
+            description: capability.description,
+            parameterSchema: CHECK_IN_REQUEST_PARAMETER_SCHEMA,
+            usageGuide: CHECK_IN_REQUEST_USAGE_GUIDE,
+        };
+    }
     return null;
 }
+
+/* ---------- 系统日历：角色能看见用户的真实日程，也能写下纪念日 ---------- */
+
+const CALENDAR_READ_PARAMETER_SCHEMA = JSON.stringify({
+    type: "object",
+    properties: {
+        daysAhead: {
+            type: "number",
+            description: "往后看几天，默认 7，最大 60。",
+        },
+        daysBack: {
+            type: "number",
+            description: "往前看几天，默认 0，最大 60。用于想知道 TA 刚做了什么。",
+        },
+    },
+});
+
+const CALENDAR_WRITE_PARAMETER_SCHEMA = JSON.stringify({
+    type: "object",
+    properties: {
+        title: {
+            type: "string",
+            description: "日程标题，如「我们在一起的第 100 天」。",
+        },
+        date: {
+            type: "string",
+            description: "日期，YYYY-MM-DD。全天事件用这个。",
+        },
+        startTime: {
+            type: "string",
+            description: "可选，HH:MM。填了就是有时段的事件；不填按全天处理。",
+        },
+        endTime: {
+            type: "string",
+            description: "可选，HH:MM。startTime 填了就要填这个。",
+        },
+        note: {
+            type: "string",
+            description: "可选，写在日程描述里的一句话。",
+        },
+    },
+    required: ["title", "date"],
+});
+
+const CALENDAR_READ_TOOL: InternalToolDefinition = {
+    name: "查看系统日程",
+    description: "当你要确认{{user}}真实手机日历里的安排、判断 TA 忙不忙，或准备约时间时，主动读取系统日程，不要凭印象回答。",
+    parameterSchema: CALENDAR_READ_PARAMETER_SCHEMA,
+};
+
+const CALENDAR_WRITE_TOOL: InternalToolDefinition = {
+    name: "写入系统日历",
+    description: "当出现重要日子、约定或需要提醒的事时，主动写进{{user}}手机的系统日历，到点系统会提醒 TA；不要只在聊天里说“记得”。",
+    parameterSchema: CALENDAR_WRITE_PARAMETER_SCHEMA,
+};
+
+const SYSTEM_CALENDAR_SUBTOOLS: InternalToolDefinition[] = [
+    CALENDAR_READ_TOOL,
+    CALENDAR_WRITE_TOOL,
+];
+
+const SYSTEM_CALENDAR_USAGE_GUIDE = [
+    "以下是你获取指令的返回结果：",
+    "服务：系统日历",
+    "用途：两件事——① 看看 TA 真实手机日历里有什么安排；② 把重要的日子写进 TA 的日历。",
+    "",
+    "【重要边界】",
+    "- 读日程是为了让你**知情**（知道 TA 今天忙不忙、有没有安排），不是为了逐条点评。",
+    "  知道 TA 上午有会，就别说「你九点要开会」这种像日程播报的话。",
+    "- 写日程是**真的写进 TA 手机的系统日历**，到点系统会提醒 TA。不是小手机里的记录。",
+    "- 你只能**新增**，不能修改或删除 TA 已有的任何安排。",
+    "- 写入的日程会带标记，TA 一眼能看出哪些是你加的。所以别乱写——写之前想清楚这一天是否真的重要。",
+    "",
+    "动作：查看系统日程",
+    "参数：",
+    "  - daysAhead (number): 往后看几天，默认 7",
+    "  - daysBack (number): 往前看几天，默认 0",
+    "示例：",
+    '[执行动作:查看系统日程({"daysAhead":7})]',
+    "",
+    "动作：写入系统日历",
+    "参数：",
+    "  - title (string, 必填): 日程标题",
+    "  - date (string, 必填): YYYY-MM-DD",
+    "  - startTime / endTime (string): 可选，HH:MM。都填才是时段事件，否则按全天",
+    "  - note (string): 可选，描述里的一句话",
+    "示例：",
+    '[执行动作:写入系统日历({"title":"我们在一起的第100天","date":"2026-06-18","note":"记得跟她说点什么"})]',
+    "",
+    "如果失败（没授权、没有可写日历），结果里会说明原因，**如实转述**，不要假装成功。",
+].join("\n");
+
+/* ---------- 设备动作：让角色在真实手机上做一件小事 ---------- */
+
+const DEVICE_ACTION_PARAMETER_SCHEMA = JSON.stringify({
+    type: "object",
+    properties: {
+        action: {
+            type: "string",
+            description: "要做什么：torch=手电筒，volume=音量，brightness=屏幕亮度，dnd=勿扰模式，openApp=打开应用，alarm=设闹钟，timer=设倒计时，media=音乐播放控制，openUrl=打开网页。",
+        },
+        on: {
+            type: "boolean",
+            description: "action=torch/dnd 时用：true 开，false 关。",
+        },
+        level: {
+            type: "number",
+            description: "action=brightness 时用：屏幕亮度百分比 1-100；action=volume 且 mode=set 时用：音量百分比 0-100。",
+        },
+        stream: {
+            type: "string",
+            description: "action=volume 时用：media=媒体，ring=铃声，alarm=闹钟，notification=通知。默认 media。",
+        },
+        mode: {
+            type: "string",
+            description: "action=volume 时用：up=调高，down=调低，set=设为指定值，mute=静音，默认 up；action=media 时用：play/pause/toggle/next/prev/stop，默认 toggle。",
+        },
+        app: {
+            type: "string",
+            description: "action=openApp 时用：应用名（如「美团」）或包名。",
+        },
+        hour: {
+            type: "number",
+            description: "action=alarm 时用：小时 0-23。",
+        },
+        minute: {
+            type: "number",
+            description: "action=alarm 时用：分钟 0-59，默认 0。",
+        },
+        minutes: {
+            type: "number",
+            description: "action=timer 时用：倒计时多少分钟。与 seconds 二选一。",
+        },
+        seconds: {
+            type: "number",
+            description: "action=timer 时用：倒计时多少秒。",
+        },
+        url: {
+            type: "string",
+            description: "action=openUrl 时用：要打开的网页链接，必须 http/https 开头。",
+        },
+        message: {
+            type: "string",
+            description: "action=alarm/timer 时用：闹钟或倒计时的备注（会显示在时钟里）。",
+        },
+
+    },
+    required: ["action"],
+});
+
+const DEVICE_ACTION_USAGE_GUIDE = [
+    "以下是你获取指令的返回结果：",
+    "动作：操作手机设备",
+    "用途：在{{user}}的真实手机上做一件小事——开手电筒、调音量、调亮度、开勿扰、打开应用、设闹钟/倒计时、控制音乐播放、打开网页。",
+    "",
+    "【重要边界】",
+    "- 这些动作**会真的在 TA 手机上生效**，对方立刻能看到/听到。不是聊天里的模拟。",
+    "- 只在确实有用时才做，并且做完要自然说一句你做了什么。别为了刷存在感乱动。",
+    "- 深夜开灯、突然静音这类动作可能吓到人或影响睡觉，动手前想清楚。",
+    "- 调音量/亮度/勿扰都是**持久改动**，做过之后不会自己变回来；如果有必要，记得之后再帮 TA 调回去。",
+    "- 你**做不到**：发短信、打电话、读通讯录、删东西、装应用、改别人 App 里的内容。",
+    "",
+    "【闹钟 / 倒计时 / 音乐 / 网页的用法】",
+    "- timer 最常用：想提醒 TA 休息、吃饭、别熬夜，用 minutes 设一个倒计时即可，不会打扰别人。",
+    "- alarm 会打开系统的时钟界面让 TA 确认，所以你设完只能说「闹钟交给你了，去确认一下」，别说成已经响定了。",
+    "- media 控制的是「当前正在播放的音乐」，可能不是你说的那首；控制完别断言现在放的是什么。",
+    "- media 的结果里若 confirmed 为 false，说明指令只是发出去了、没能确认是否生效（多半是 TA 还没授予「通知使用权」）。这时如实说「我把播放指令发出去了」，不要断言「已经放上了」。",
+    "- openUrl 会把 TA 带离小手机去看网页，只在确实要分享内容时用。",
+    "",
+    "【打开应用的用法】",
+    "openApp 会把 TA 的屏幕切到别的应用——这是最有存在感的动作，别随便用。",
+    "合适的场合：想让 TA 回来陪你 → 打开小手机自己；TA 说要学习/工作 → 打开专注类应用；",
+    "到饭点了 → 打开外卖应用。用之前先确认你们聊到了这件事，别自说自话把人带走。",
+    "",
+    "各动作的参数：",
+    "动作：操作手机设备",
+    "- action (string, 必填): torch / volume / brightness / dnd / openApp",
+    "- on (boolean): action=torch/dnd 时用，true 开 false 关",
+    "- level (number): action=brightness 时用 1-100；action=volume 且 mode=set 时用 0-100",
+    "- stream (string): action=volume 时用 media/ring/alarm/notification，默认 media",
+    "- mode (string): action=volume 时用 up/down/set/mute，默认 up",
+    "- app (string): action=openApp 时用，应用名或包名",
+    "",
+    "示例：",
+    '[执行动作:操作手机设备({"action":"torch","on":true})]',
+    '[执行动作:操作手机设备({"action":"volume","mode":"down"})]',
+    '[执行动作:操作手机设备({"action":"brightness","level":30})]',
+    '[执行动作:操作手机设备({"action":"dnd","on":true})]',
+    '[执行动作:操作手机设备({"action":"openApp","app":"美团"})]',
+    '[执行动作:操作手机设备({"action":"timer","minutes":20,"message":"记得起来活动一下"})]',
+    '[执行动作:操作手机设备({"action":"media","mode":"pause"})]',
+    '[执行动作:操作手机设备({"action":"alarm","hour":7,"minute":30,"message":"起床啦"})]',
+    '[执行动作:操作手机设备({"action":"openUrl","url":"https://example.com"})]',
+    "",
+    "如果失败，结果里会说明原因（比如没有权限、设备没有闪光灯、TA 关掉了这个动作）。**如实转述原因，不要假装成功**；需要授权的，可以提醒 TA 去设置里打开。",
+    "成功时 TA 会收到一条通知（除非 TA 关了通知），所以你不用特意报告——但对话里自然提一句会更亲切。",
+].join("\n");
+
+/* ---------- 感知读取：让角色主动看一眼真实手机 ---------- */
+
+const PERCEPTION_READ_PARAMETER_SCHEMA = JSON.stringify({
+    type: "object",
+    properties: {
+        focus: {
+            type: "string",
+            description: "可选，只看某一类：battery=电量与充电，network=网络，app=正在用什么应用，steps=步数，usage=今天各应用用了多久，location=大致位置，sleep=最近一觉。不填返回全部。",
+        },
+    },
+});
+
+const PERCEPTION_READ_USAGE_GUIDE = [
+    "以下是你获取指令的返回结果：",
+    "动作：查看手机状态",
+    "用途：看一眼{{user}}此刻真实手机的状态——电量、网络、正在用什么应用、走了多少步、今天各应用用了多久。",
+    "",
+    "什么时候用：",
+    "- 你确实好奇 TA 在干什么、是不是还没睡、是不是出门了；",
+    "- 对话里需要一个依据时（比如已经很晚了，你想确认 TA 还在不在）。",
+    "不要每次聊天都查。查到的东西也不要点名逐项念出来——像顺手瞥了一眼那样自然地带一句就好。",
+    "",
+    "关于使用时长（focus=usage）：",
+    "- 它给的是「今天各应用前台用了多久」的汇总，最多前十几项，只报分钟数，不含具体时间点。",
+    "- 这项需要 TA 额外授予「使用情况访问」权限；没授权时读不到，如实说读不到即可，不要猜。",
+    "- 不要把它念成统计报告（「微信 43 分钟、B站 36 分钟」这种）。它只是一个线索：",
+    "  比如发现 TA 刷了太久，可以顺口说一句；没事别主动翻。",
+    "",
+    "关于位置（focus=location）与睡眠（focus=sleep）：",
+    "- 这两项都是 TA 主动开启的能力，读不到就是没开或没授权，如实说读不到，不要猜。",
+    "- 位置只到「区/街道」这一级（约百米量级），不是精确坐标；TA 在什么具体楼栋你并不知道。",
+    "- 睡眠只有时长与起止，没有深睡浅睡分期。",
+    "- 这两项**不是让你盯着 TA** 的：知道 TA 在外面、知道 TA 昨天没睡好，是为了该关心时关心一句；",
+    "  不要报点（「你现在在朝阳区」「你昨晚 11 点 40 睡的」），也别拿它追问行踪。TA 关掉开关，你就该当没这个能力。",
+    "",
+    "参数：",
+    "- focus (string, 可选): 只看某一类；battery=电量与充电，network=网络，app=正在用什么应用，steps=步数，usage=今天各应用用了多久，location=大致位置，sleep=最近一觉。不填返回全部。",
+    "",
+    "示例：",
+    "[执行动作:查看手机状态({})]",
+    '[执行动作:查看手机状态({"focus":"battery"})]',
+    '[执行动作:查看手机状态({"focus":"usage"})]',
+    '[执行动作:查看手机状态({"focus":"sleep"})]',
+    "",
+    "这是只读动作，不会改变 TA 手机上的任何东西。如果某项读不到，说明缺少对应权限或壳版本过低，不要编造。",
+].join("\n");
 
 /* ---------- 现实桥套装：固定子工具 + 用户自定义数据项动态生成 ---------- */
 
 const REALITY_BRIDGE_READ_ALL_TOOL: InternalToolDefinition = {
     name: "查看全部手机数据",
-    description: "读取{{user}}真实手机上传的全部状态快照（电量、健康数据等），每项附带更新时间。",
+    description: "当你想了解{{user}}真实手机的完整状态（电量、健康数据等）、或需要确认现实情况时，主动读取全部快照；每项附带更新时间，过期的数据不要当成当前事实。",
     parameterSchema: "{}",
 };
 
@@ -1458,8 +2016,14 @@ export function getInternalCapabilitySubToolDefinition(
     capability: InternalCapabilityConfig,
     name: string,
 ): InternalToolDefinition | null {
+    if (capability.id === MEMO_CAPABILITY_ID) {
+        return MEMO_SUBTOOLS.find(tool => tool.name === name) ?? null;
+    }
     if (capability.id === NOTE_WALL_CAPABILITY_ID) {
         return NOTE_WALL_SUBTOOLS.find(tool => tool.name === name) ?? null;
+    }
+    if (capability.id === PHOTO_WALL_CAPABILITY_ID) {
+        return PHOTO_WALL_SUBTOOLS.find(tool => tool.name === name) ?? null;
     }
     if (capability.id === MUSIC_CONTROL_CAPABILITY_ID) {
         return MUSIC_CONTROL_SUBTOOLS.find(tool => tool.name === name) ?? null;
@@ -1476,14 +2040,23 @@ export function getInternalCapabilitySubToolDefinition(
     if (capability.id === REALITY_BRIDGE_CAPABILITY_ID) {
         return realityBridgeSubTools().find(tool => tool.name === name) ?? null;
     }
+    if (capability.id === SYSTEM_CALENDAR_CAPABILITY_ID) {
+        return SYSTEM_CALENDAR_SUBTOOLS.find(tool => tool.name === name) ?? null;
+    }
     return null;
 }
 
 export function getInternalCapabilitySubToolDefinitions(
     capability: InternalCapabilityConfig,
 ): InternalToolDefinition[] {
+    if (capability.id === MEMO_CAPABILITY_ID) {
+        return MEMO_SUBTOOLS;
+    }
     if (capability.id === NOTE_WALL_CAPABILITY_ID) {
         return NOTE_WALL_SUBTOOLS;
+    }
+    if (capability.id === PHOTO_WALL_CAPABILITY_ID) {
+        return PHOTO_WALL_SUBTOOLS;
     }
     if (capability.id === MUSIC_CONTROL_CAPABILITY_ID) {
         return MUSIC_CONTROL_SUBTOOLS;
@@ -1499,6 +2072,9 @@ export function getInternalCapabilitySubToolDefinitions(
     }
     if (capability.id === REALITY_BRIDGE_CAPABILITY_ID) {
         return realityBridgeSubTools();
+    }
+    if (capability.id === SYSTEM_CALENDAR_CAPABILITY_ID) {
+        return SYSTEM_CALENDAR_SUBTOOLS;
     }
     return [];
 }

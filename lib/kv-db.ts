@@ -237,3 +237,14 @@ export function kvKeysWithPrefix(prefix: string): string[] {
 export function kvEntries(): Array<{ key: string; value: string }> {
     return Array.from(_cache.entries()).map(([key, value]) => ({ key, value }));
 }
+
+export async function migrateKvRecords(sourceKey: string, raw: string, records: Array<{ key: string; value: string }>): Promise<void> {
+    const existing = kvGet(sourceKey);
+    if (existing !== raw) return;
+    for (const record of records) {
+        if (kvGet(record.key) === null) {
+            kvSet(record.key, record.value);
+        }
+    }
+    kvRemove(sourceKey);
+}

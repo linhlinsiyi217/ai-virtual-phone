@@ -1,3 +1,5 @@
+import type { FaceCrop } from "./face-crop";
+
 export type SettingItemMeta = {
     id: string;
     name: string;
@@ -24,7 +26,17 @@ export type WorldBookEntry = {
 };
 
 export type WorldBookConfig = SettingItemMeta & {
+    /** 仅用于世界书管理页收纳；不参与绑定、触发或提示词组装。 */
+    folderId?: string;
     entries: WorldBookEntry[];
+};
+
+export type WorldBookFolder = {
+    id: string;
+    name: string;
+    order: number;
+    createdAt: number;
+    updatedAt: number;
 };
 
 // --- Preset ---
@@ -222,6 +234,10 @@ export type NovelAiPreset = {
 
 export type NovelAiSettings = {
     apiKey: string;
+    requestMode?: ImageGenerationRequestMode;
+    /** 关闭时使用 NovelAI 官方生图地址；开启时直接请求 customUrl。 */
+    customUrlEnabled?: boolean;
+    customUrl?: string;
     activePresetId: string;
     presets: NovelAiPreset[];
 };
@@ -242,8 +258,35 @@ export type ImageGenerationSettings = {
     // NovelAI 模式配置
     novelai?: NovelAiSettings;
     characterReferences: Record<string, {
-        assetId: string;
+        assetId?: string;
         updatedAt: number;
+        /** 角色固定外观特征，会追加到该角色的每次生图提示词。 */
+        featurePrompt?: string;
+        /** NovelAI 是否追加人物专属提示词；默认开启。 */
+        novelAiFeaturePromptEnabled?: boolean;
+        /** 暂时关闭参考图但保留图片与选脸区域，默认开启。 */
+        enabled?: boolean;
+        /** 开启时，仅自拍语义的图片使用参考图，默认开启。 */
+        selfieOnly?: boolean;
+        /** 可独立调整宽高的脸部选区，兼容旧正方形数据。 */
+        faceCrop?: FaceCrop;
+        /** 该角色的服装、配饰与稳定特征锚点。 */
+        anchors?: Array<{
+            id: string;
+            name: string;
+            category: "accessory" | "clothing" | "feature" | "other";
+            description: string;
+            assetId?: string;
+            enabled: boolean;
+            updatedAt: number;
+        }>;
+    }>;
+    /** 用户身份专属参考图；按角色当前绑定的用户身份自动选择。 */
+    userReferences?: Record<string, {
+        assetId?: string;
+        updatedAt: number;
+        enabled?: boolean;
+        faceCrop?: FaceCrop;
     }>;
     imageHosting: ImageHostingSettings;
 };
@@ -288,6 +331,8 @@ export const CONTENT_APP_LABELS: Record<ContentAppId, string> = {
 // Binding slot — config selections for a given scope
 export type BindingSlot = {
     apiConfigId?: string;
+    /** 生图方案 ID，格式为 openai:<presetId> 或 novelai:<presetId>。 */
+    imageConfigId?: string;
     voiceConfigId?: string;
     presetId?: string;
     userIdentityId?: string;

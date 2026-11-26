@@ -2,6 +2,9 @@ export type MusicChatSharePayload = {
     type: "music";
     title: string;
     artist: string;
+    /** 合并功能补齐：一起听上下文与封面地址。 */
+    listeningContext?: { reference?: { text?: string }; identityId?: string; [key: string]: unknown } | null;
+    coverUrl?: string;
 };
 
 export type XiaohongshuNoteChatSharePayload = {

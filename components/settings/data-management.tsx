@@ -18,6 +18,7 @@ import {
   Smartphone,
   Sparkles,
   Store,
+  Heart,
   Trash2,
   Upload,
   UserRound,
@@ -101,6 +102,7 @@ const MODULE_ICONS: Record<DataModuleId, LucideIcon> = {
   resource_hub: Store,
   creative: Sparkles,
   cache: Archive,
+  favorites: Heart,
 };
 
 const MODULE_ACCENTS: Record<DataModuleId, string> = {
@@ -114,6 +116,7 @@ const MODULE_ACCENTS: Record<DataModuleId, string> = {
   resource_hub: CONTENT_APP_ACCENTS.shopping,
   creative: CONTENT_APP_ACCENTS.story,
   cache: BINDING_ACCENTS.regex,
+  favorites: BINDING_ACCENTS.preset,
 };
 
 const iconStyle = (color: string): CSSProperties => ({

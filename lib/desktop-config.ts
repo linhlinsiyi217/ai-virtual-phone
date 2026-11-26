@@ -29,7 +29,16 @@ export type IconId =
   | "worldbuilder"
   | "realitybridge"
   | "qa"
-  | "mixology";
+  | "mixology"
+  | "favorites"
+  | "photos"
+  | "life"
+  | "archive"
+  | "memo"
+  | "photowall"
+  | "watchtogether"
+  | "callstats"
+  | "heartcraft";
 
 // 桌面文件夹：以 folder: 前缀的 id 伪装成图标占一个格子参与拖拽/换页，
 // 内容（名字 + 成员图标）另存 DesktopFolderMap。文件夹不允许进 dock。
@@ -69,7 +78,7 @@ export const PAGE_2_DEFAULT: IconId[] = [
 ];
 
 // 第三页默认图标：右半边 2×2 排布（左半边留给日历组件），位置见 createDefaultDesktopIconLayout
-export const PAGE_3_DEFAULT: IconId[] = ["worldbuilder", "qa", "resource_hub", "realitybridge", "mixology"];
+export const PAGE_3_DEFAULT: IconId[] = ["worldbuilder", "qa", "resource_hub", "realitybridge", "mixology", "favorites", "photos", "life", "archive", "memo", "photowall", "watchtogether", "callstats", "heartcraft"];
 
 export const DOCK_DEFAULT: IconId[] = ["settings", "theme", "resources", "characters"];
 
@@ -124,5 +133,14 @@ export const ICONS: Record<IconId, IconMeta> = {
     path: "/world-builder"
   },
   qa: { id: "qa", label: "工坊", tone: "var(--c-icon-qa, #4a505c99)", placeholder: false },
+  favorites: { id: "favorites", label: "收藏", tone: "var(--c-icon-amber)", placeholder: false },
+  photos: { id: "photos", label: "相册", tone: "var(--c-icon-blue)", placeholder: false },
+  life: { id: "life", label: "生活", tone: "var(--c-icon-rose)", placeholder: false },
+  archive: { id: "archive", label: "媒体档案", tone: "var(--c-icon-teal)", placeholder: false },
+  memo: { id: "memo", label: "备忘录", tone: "var(--c-icon-amber)", placeholder: false },
+  photowall: { id: "photowall", label: "照片墙", tone: "var(--c-icon-rose)", placeholder: false },
+  watchtogether: { id: "watchtogether", label: "一起看", tone: "var(--c-icon-sage, #7e8b78)", placeholder: false },
+  callstats: { id: "callstats", label: "通话统计", tone: "var(--c-icon-teal)", placeholder: false },
+  heartcraft: { id: "heartcraft", label: "心意手作", tone: "var(--c-icon-rose)", placeholder: false },
   mixology: { id: "mixology", label: "独家特调", tone: "var(--c-icon-violet)", placeholder: false },
 };

@@ -371,6 +371,14 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
       },
     ],
   },
+  {
+    id: "favorites",
+    label: "收藏",
+    description: "全部聊天、剧情和动态收藏，包含语音、图片等媒体",
+    variant: "action",
+    large: true,
+    sources: [{ type: "indexeddb", dbName: "AiPhoneFavoritesDB", label: "收藏记录" }],
+  },
 ];
 
 const ownedKvKeys = PRIMARY_DATA_MODULES.flatMap((module) => module.sources.flatMap((source) =>

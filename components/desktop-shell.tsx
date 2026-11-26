@@ -38,6 +38,16 @@ import { CheckPhoneApp } from "@/components/checkphone/checkphone-app";
 import { ShoppingApp } from "@/components/shopping/shopping-app";
 import { GameHubApp } from "@/components/game/game-hub-app";
 import { MixologyApp } from "@/components/mixology/mixology-app";
+import { FavoritesApp } from "@/components/favorites/favorites-app";
+import { PhotoAlbumApp } from "@/components/photo-album/photo-album-app";
+import { LifeEngineApp } from "@/components/life/life-engine-app";
+import { ArchiveRoomApp } from "@/components/archive-room-app";
+import { MemoArchiveApp } from "@/components/memo-archive-app";
+import { PhotoWallApp } from "@/components/photo-wall-app";
+import { WatchTogetherApp } from "@/components/watch-together-app";
+import { CALL_STATS_ENTRY_HTML } from "@/lib/builtin-apps/call-stats-source";
+import { HEARTCRAFT_ENTRY_HTML } from "@/lib/builtin-apps/heartcraft-source";
+import { buildHeartcraftApp } from "@/lib/builtin-apps/heartcraft-meta";
 import InterviewMagazineApp from "@/components/interview/interview-magazine-app";
 import { CoCreateApp } from "@/components/cocreate/cocreate-app";
 import { AppMarketApp } from "@/components/app-market/app-market-app";
@@ -1038,6 +1048,28 @@ const MusicShellOverlays = memo(function MusicShellOverlays({
     </>
   );
 });
+
+
+const CALL_STATS_BUILTIN_APP: InstalledCustomApp = {
+  id: "callstats-builtin",
+  name: "通话统计",
+  version: "2.1.0",
+  description: "通话中心：时长统计与图表、日历视图、逐通回看完整对话、角色语音复听、通话总结。",
+  entryHtml: CALL_STATS_ENTRY_HTML,
+  permissions: ["chat.read", "characters.read", "ai.generate", "app.data.read", "app.data.write", "ui.toast", "voice.tts"] as InstalledCustomApp["permissions"],
+  manifest: {
+    id: "call.stats",
+    name: "通话统计",
+    version: "2.1.0",
+    sdkVersion: "1.0",
+    entry: "index.html",
+    permissions: ["chat.read", "characters.read", "ai.generate", "app.data.read", "app.data.write", "ui.toast", "voice.tts"],
+  },
+  installedAt: "",
+  updatedAt: "",
+  assets: {},
+};
+const HEARTCRAFT_BUILTIN_APP = buildHeartcraftApp(HEARTCRAFT_ENTRY_HTML);
 
 export function DesktopShell({ initialThemeProfile, initialThemeAssets }: DesktopShellProps) {
   const musicOverlayControllerRef = useRef<MusicOverlayController | null>(null);
@@ -4089,6 +4121,72 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
 
     if (activeApp === "game") {
       return <GameHubApp onClose={() => setActiveApp(null)} />;
+    }
+
+    if (activeApp === "favorites") {
+      return <FavoritesApp onClose={() => setActiveApp(null)} />;
+    }
+
+    if (activeApp === "photos") {
+      return <PhotoAlbumApp onClose={() => setActiveApp(null)} />;
+    }
+
+    if (activeApp === "life") {
+      return <LifeEngineApp onClose={() => setActiveApp(null)} />;
+    }
+
+    if (activeApp === "archive") {
+      return <ArchiveRoomApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
+    }
+
+    if (activeApp === "memo") {
+      return <MemoArchiveApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
+    }
+
+    if (activeApp === "photowall") {
+      return <PhotoWallApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
+    }
+
+    if (activeApp === "watchtogether") {
+      return <WatchTogetherApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
+    }
+
+    if (activeApp === "callstats") {
+      return (
+        <CustomAppForegroundBoundary
+          key={CALL_STATS_BUILTIN_APP.id}
+          appName={CALL_STATS_BUILTIN_APP.name}
+          appId={CALL_STATS_BUILTIN_APP.id}
+          appVersion={CALL_STATS_BUILTIN_APP.version}
+          manifestId={CALL_STATS_BUILTIN_APP.manifest?.id}
+          onClose={() => setActiveApp(null)}
+        >
+          <CustomAppRunner
+            app={CALL_STATS_BUILTIN_APP}
+            onClose={() => setActiveApp(null)}
+            onNotice={setNotice}
+          />
+        </CustomAppForegroundBoundary>
+      );
+    }
+
+    if (activeApp === "heartcraft") {
+      return (
+        <CustomAppForegroundBoundary
+          key={HEARTCRAFT_BUILTIN_APP.id}
+          appName={HEARTCRAFT_BUILTIN_APP.name}
+          appId={HEARTCRAFT_BUILTIN_APP.id}
+          appVersion={HEARTCRAFT_BUILTIN_APP.version}
+          manifestId={HEARTCRAFT_BUILTIN_APP.manifest?.id}
+          onClose={() => setActiveApp(null)}
+        >
+          <CustomAppRunner
+            app={HEARTCRAFT_BUILTIN_APP}
+            onClose={() => setActiveApp(null)}
+            onNotice={setNotice}
+          />
+        </CustomAppForegroundBoundary>
+      );
     }
 
     if (activeApp === "mixology") {

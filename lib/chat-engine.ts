@@ -362,6 +362,8 @@ type ChatPromptBuildOptions = {
     activateAllWorldBooks?: boolean;
     toolsAllowed?: boolean;
     forceEnableTools?: boolean;
+    /** 合并功能补齐：线下补全时是否纳入直聊条目。 */
+    includeDirectChatEntries?: boolean;
 };
 
 function matchesPromptProfileRef(prompt: { identifier: string; name?: string }, refs: Set<string>): boolean {
@@ -2047,7 +2049,13 @@ export type OfflineChatCompletionResult = ParsedOfflineResponse & {
 export async function generateOfflineChatCompletion(
     session: ChatSession,
     history: ChatMessage[],
-    options?: { signal?: AbortSignal; onStreamDelta?: (delta: string) => void },
+    options?: {
+        signal?: AbortSignal;
+        onStreamDelta?: (delta: string) => void;
+        appId?: string;
+        appTags?: string[];
+        includeDirectChatEntries?: boolean;
+    },
 ): Promise<OfflineChatCompletionResult> {
     const { llmMessages, character, config, preset, regexes, userIdentity } = await buildChatPromptMessages(
         session,

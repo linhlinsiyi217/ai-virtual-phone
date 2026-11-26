@@ -1,3 +1,4 @@
+import { canCurrentIdentityInteract } from "./identity-access";
 import type { Character, CanvasBgItem } from "./character-types";
 import { normalizeTimeZone } from "./character-time";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
@@ -455,4 +456,8 @@ function sanitizeFilename(name: string): string {
 async function triggerDownload(blob: Blob, filename: string): Promise<void> {
   const { downloadFile } = await import("./download-utils");
   await downloadFile(blob, filename);
+}
+
+export function loadInteractableCharacters(): Character[] {
+  return loadCharacters().filter(character => canCurrentIdentityInteract(character.id));
 }

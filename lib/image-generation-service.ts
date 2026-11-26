@@ -730,6 +730,14 @@ export async function generateImageFromConfiguredApi(params: {
   useReferenceImage?: boolean;
   settings?: ImageGenerationSettings;
   signal?: AbortSignal;
+  /** ── 合并功能补齐：生活/相册/照片墙调用时附带的扩展参数 ── */
+  appId?: string;
+  characterIds?: string[];
+  participantIds?: string[];
+  referenceImageDataUrls?: string[];
+  referenceImageDataUrl?: string;
+  includeUserReferenceImage?: boolean;
+  persistResult?: boolean;
 }): Promise<ImageGenerationResult | null> {
   const settings = params.settings ?? loadImageGenerationSettings();
   if (!settings.enabled) return null;

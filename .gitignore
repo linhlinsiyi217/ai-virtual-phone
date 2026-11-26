@@ -28,3 +28,6 @@ tools/weixin-local-assistant/config.txt
 *.ts.net.crt
 *.ts.net.key
 /public/models/world-builder/
+
+# 合并补丁输入文件（非项目代码，不入库）
+ai-virtual-phone-merge-update.txt

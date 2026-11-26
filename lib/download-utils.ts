@@ -1,6 +1,8 @@
 export type DownloadFileOptions = {
     disableNativeShare?: boolean;
     nativeShareOnly?: boolean;
+    /** 合并功能补齐：指定下载目标目录/用途。 */
+    destination?: string;
 };
 
 export function isAndroidBrowser(): boolean {

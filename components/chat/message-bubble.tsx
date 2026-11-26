@@ -1,4 +1,5 @@
 "use client";
+import { ListeningInviteCard } from "./listening-invite-card";
 
 import { useState, useEffect, useCallback, useRef, useMemo, memo } from "react";
 import { findCustomStickerByName, resolveCustomStickerUrl } from "@/lib/custom-sticker-storage";
@@ -2390,4 +2391,34 @@ function VoiceMessageBubble({ msg, characterId, onUpdate, defaultTranslationExpa
             <span className="voice-msg-dur">{synthFailed ? "合成失败·点击重试" : `${duration}"`}</span>
         </div>
     );
+}
+
+export function SnapshotMessageBubble({ msg, charName, userName, stickerCharacterId, onImage }: {
+    msg: ChatMessage;
+    charName?: string;
+    userName?: string;
+    stickerCharacterId?: string;
+    onImage?: (url: string) => void;
+}) {
+    if (msg.mediaType === "listening_invite") return <ListeningInviteCard msg={msg} readOnly />;
+    const content = <div inert><MessageBubble msg={msg} charName={charName} userName={userName} /></div>;
+    if (msg.mediaUrl && (msg.mediaType === "image" || msg.mediaType === "media_file")) {
+        return (
+            <div
+                role="button"
+                tabIndex={0}
+                aria-label="查看图片"
+                onClick={() => onImage?.(msg.mediaUrl!)}
+                onKeyDown={event => {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onImage?.(msg.mediaUrl!);
+                    }
+                }}
+            >
+                {content}
+            </div>
+        );
+    }
+    return content;
 }

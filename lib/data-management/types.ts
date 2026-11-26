@@ -8,7 +8,8 @@ export type DataModuleId =
   | "apps"
   | "resource_hub"
   | "creative"
-  | "cache";
+  | "cache"
+  | "favorites";
 
 export type IconVariant = "action" | "success" | "warning" | "danger" | "teal";
 
