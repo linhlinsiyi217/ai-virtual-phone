@@ -2564,3 +2564,46 @@
     box-sizing: border-box;
   }
 }
+
+/* ============================================================
+ * SAFE-AREA HEADER FIX (2026-11-28) — 统一 App 顶栏避开状态栏/灵动岛
+ * 参照「设置」页 PageShell 的 .page-header-safe-area（高度 = --page-header-safe-top）。
+ * 仅对被实测遮挡的 App 顶栏注入顶部留白，使用 :where() 零优先级，
+ * 任何原有规则均可覆盖；不触碰聊天室气泡/界面美化样式。
+ * ============================================================ */
+@media (min-width: 0px) {
+  /* 1) 拾页（备忘录）：CSS Module 哈希类名 main[data-theme] > header[class*=topbar]
+     原规则 height:68px + padding:0 24px，按钮贴死顶部被状态栏遮挡。 */
+  :where(main[data-theme][data-font] > header[class*="memo-archive-app_topbar"]):not([data-ui="header"]) {
+    padding-top: max(var(--page-header-safe-top, 48px), env(safe-area-inset-top, 0px));
+    height: auto;
+    min-height: 68px;
+    box-sizing: border-box;
+  }
+
+  /* 2) 图库：全局 .photo-album-header 已有 padding-top，但页内 titlebar 是另一套类，
+     对未加安全区的 .photo-album-page-titlebar 补 top padding。 */
+  :where(.photo-album-app .photo-album-page-titlebar) {
+    padding-top: max(var(--page-header-safe-top, 48px), env(safe-area-inset-top, 0px));
+    box-sizing: border-box;
+  }
+
+  /* 3) 收藏：ChatPageHeader 已含 .page-header-safe-area，正常；
+     但收藏内部的详情 header 若贴顶则补留白（作用在 .favorites-app 直属 header）。 */
+  :where(.favorites-app > header:not(.page-header)) {
+    padding-top: max(var(--page-header-safe-top, 48px), env(safe-area-inset-top, 0px));
+    box-sizing: border-box;
+  }
+
+  /* 4) 通用兜底：任何 App 根容器直属、且既非 page-header 也无 safe-area 子元素的 header，
+     只要它带 topbar/titlebar 语义类名，就补安全区。用 :where 零优先级保证可覆盖。 */
+  :where(
+    .phone-app-pane > * > header[class*="topbar"],
+    .phone-app-pane > * > header[class*="titlebar"],
+    .phone-app-pane > header[class*="topbar"],
+    .phone-app-pane > header[class*="titlebar"]
+  ):not(.page-header):not([data-ui="header"]):not(:has(.page-header-safe-area)) {
+    padding-top: max(var(--page-header-safe-top, 48px), env(safe-area-inset-top, 0px));
+    box-sizing: border-box;
+  }
+}
