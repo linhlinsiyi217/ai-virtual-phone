@@ -667,11 +667,34 @@ function buildWidgetOccupancy(pageWidgets: WidgetInstance[]): boolean[][] {
 /** Convert IconPosition[] to the Map the renderer consumes */
 function computeIconPositions(
   pageIcons: IconPosition[],
-  _pageWidgets: WidgetInstance[]
+  pageWidgets: WidgetInstance[]
 ): Map<DesktopIconId, { row: number; col: number }> {
   const positions = new Map<DesktopIconId, { row: number; col: number }>();
+  // 渲染层兜底避让：无论布局数据来自何处，都不让图标压在天气/日历小组件、
+  // Attention 雪花或 widgets 标签所占的格子上。复用数据层同一套占位判定，
+  // 保证两套逻辑一致；落在占位格上的图标就近顺延到本页空白格。
+  const widgetOcc = buildWidgetOccupancy(pageWidgets);
+  const usedCells = new Set<string>();
+  const displaced: IconPosition[] = [];
   for (const icon of pageIcons) {
-    positions.set(icon.id, { row: icon.row, col: icon.col });
+    const overlap = widgetOcc[icon.row - 1]?.[icon.col - 1];
+    const duplicate = usedCells.has(`${icon.row},${icon.col}`);
+    if (overlap || duplicate) {
+      displaced.push(icon);
+    } else {
+      positions.set(icon.id, { row: icon.row, col: icon.col });
+      usedCells.add(`${icon.row},${icon.col}`);
+    }
+  }
+  for (const icon of displaced) {
+    const free = findNearestFreeCell(icon.row, icon.col, widgetOcc, usedCells);
+    if (free) {
+      positions.set(icon.id, free);
+      usedCells.add(`${free.row},${free.col}`);
+    } else {
+      // 本页无空位：保留原坐标，由数据层的多页顺延逻辑处理，避免图标消失
+      positions.set(icon.id, { row: icon.row, col: icon.col });
+    }
   }
   return positions;
 }

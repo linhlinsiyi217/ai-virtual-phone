@@ -25,6 +25,8 @@
 @import "../styles/interview-magazine.css";
 @import "../styles/cocreate.css";
 @import "../styles/qa.css";
+/* 上游四仓库样式增量补齐（纯增补，置于所有本地样式之后，不覆盖聊天室美化） */
+@import "../styles/upstream-additions.css";
 
 @theme {
   /* 间距 (4px 基准) */
