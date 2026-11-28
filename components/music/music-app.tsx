@@ -44,6 +44,13 @@ export default function MusicApp({ onClose }: Props) {
     const [tracks, setTracks] = useState<MusicTrack[]>([]);
     const [loading, setLoading] = useState(true);
     const [tab, setTab] = useState<TabId>("local");
+    const [tabSlideKey, setTabSlideKey] = useState(0);
+    const selectTab = useCallback((next: TabId) => {
+        setTab(prev => {
+            if (prev !== next) setTabSlideKey(k => k + 1);
+            return next;
+        });
+    }, []);
     const [hasNetease, setHasNetease] = useState(false);
     const [showSettings, setShowSettings] = useState(false);
     const [showCssEditor, setShowCssEditor] = useState(false);
@@ -347,10 +354,14 @@ export default function MusicApp({ onClose }: Props) {
                 />
             ) : (
                 <RecommendTab
+                    localTracks={tracks}
+                    onPlayLocal={handlePlay}
                     formatTime={formatTime}
                     onPlayNetease={handlePlayNetease}
                     onPlayAll={handlePlayAllNetease}
-                    onGoSearch={() => setTab("search")}
+                    onGoSearch={() => selectTab("search")}
+                    onGoLocal={() => selectTab("local")}
+                    onOpenSettings={() => setShowSettings(true)}
                     onOpenDaily={setDailyView}
                     onOpenPlaylist={setActivePlaylist}
                 />
@@ -358,6 +369,8 @@ export default function MusicApp({ onClose }: Props) {
 
             {tab === "mine" && hasNetease && (
                 <MineTab
+                    localTracks={tracks}
+                    onPlayLocal={handlePlay}
                     player={player}
                     formatTime={formatTime}
                     onPlayNetease={handlePlayNetease}
@@ -367,7 +380,7 @@ export default function MusicApp({ onClose }: Props) {
                     playlists={playlists}
                     loading={playlistsLoading}
                     onToast={showMusicToast}
-                    onGoLocal={() => setTab("local")}
+                    onGoLocal={() => selectTab("local")}
                     onOpenSettings={() => setShowSettings(true)}
                 />
             )}
@@ -463,31 +476,46 @@ export default function MusicApp({ onClose }: Props) {
                 </div>
             )}
 
-            {/* Bottom tab bar */}
-            <div className="music-tabbar">
-                {hasNetease && (
-                    <button className="music-tabbar-item" {...(tab === "recommend" ? { "data-active": "" } : {})} onClick={() => { setTab("recommend"); setActivePlaylist(null); setDailyView(null); }}>
-                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6h-6v6H3z" /></svg>
-                        <span>主页</span>
-                    </button>
-                )}
-                {hasNetease && (
-                    <button className="music-tabbar-item" {...(tab === "search" ? { "data-active": "" } : {})} onClick={() => setTab("search")}>
-                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-                        <span>搜索</span>
-                    </button>
-                )}
-                {hasNetease && (
-                    <button className="music-tabbar-item" {...(tab === "mine" ? { "data-active": "" } : {})} onClick={() => { setTab("mine"); setActivePlaylist(null); }}>
-                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5" /></svg>
-                        <span>资料库</span>
-                    </button>
-                )}
-                <button className="music-tabbar-item" {...(tab === "local" ? { "data-active": "" } : {})} onClick={() => { setTab("local"); setActivePlaylist(null); }}>
-                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
-                    <span>本地</span>
-                </button>
-            </div>
+            {/* Bottom tab bar — Liquid Glass sliding & stretching jelly pill */}
+            {(() => {
+                const visibleTabs: TabId[] = hasNetease ? ["recommend", "search", "mine", "local"] : ["local"];
+                const activeIdx = Math.max(0, visibleTabs.indexOf(tab));
+                return (
+                    <div
+                        className="music-tabbar"
+                        style={{
+                            "--am-tab-count": visibleTabs.length,
+                            "--am-tab-idx": activeIdx,
+                        } as React.CSSProperties}
+                    >
+                        <div className="music-tabbar-pill" aria-hidden="true">
+                            <span key={tabSlideKey} className="music-tabbar-pill-inner" />
+                        </div>
+                        {hasNetease && (
+                            <button className="music-tabbar-item" {...(tab === "recommend" ? { "data-active": "" } : {})} onClick={() => { selectTab("recommend"); setActivePlaylist(null); setDailyView(null); }}>
+                                <svg width="21" height="21" viewBox="0 0 24 24" fill={tab === "recommend" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6h-6v6H3z" /></svg>
+                                <span>主页</span>
+                            </button>
+                        )}
+                        {hasNetease && (
+                            <button className="music-tabbar-item" {...(tab === "search" ? { "data-active": "" } : {})} onClick={() => selectTab("search")}>
+                                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={tab === "search" ? "2.1" : "1.7"} strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                                <span>搜索</span>
+                            </button>
+                        )}
+                        {hasNetease && (
+                            <button className="music-tabbar-item" {...(tab === "mine" ? { "data-active": "" } : {})} onClick={() => { selectTab("mine"); setActivePlaylist(null); }}>
+                                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={tab === "mine" ? "2" : "1.7"} strokeLinecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+                                <span>资料库</span>
+                            </button>
+                        )}
+                        <button className="music-tabbar-item" {...(tab === "local" ? { "data-active": "" } : {})} onClick={() => { selectTab("local"); setActivePlaylist(null); }}>
+                            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={tab === "local" ? "2" : "1.7"} strokeLinecap="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+                            <span>本地</span>
+                        </button>
+                    </div>
+                );
+            })()}
             </div>
 
             {/* Settings Modal */}
@@ -523,11 +551,15 @@ function greetingByHour(): { hello: string; sub: string } {
     return { hello: "夜深了", sub: "适合戴上耳机的时刻" };
 }
 
-function RecommendTab({ formatTime, onPlayNetease, onPlayAll, onGoSearch, onOpenDaily, onOpenPlaylist }: {
+function RecommendTab({ localTracks, onPlayLocal, formatTime, onPlayNetease, onPlayAll, onGoSearch, onGoLocal, onOpenSettings, onOpenDaily, onOpenPlaylist }: {
+    localTracks: MusicTrack[];
+    onPlayLocal: (t: MusicTrack) => void;
     formatTime: (s: number) => string;
     onPlayNetease: (r: NeteaseSearchResult) => void;
     onPlayAll: (results: NeteaseSearchResult[]) => void;
     onGoSearch: () => void;
+    onGoLocal: () => void;
+    onOpenSettings: () => void;
     onOpenDaily: (songs: NeteaseSearchResult[]) => void;
     onOpenPlaylist: (playlist: NeteasePlaylist) => void;
 }) {
@@ -568,18 +600,54 @@ function RecommendTab({ formatTime, onPlayNetease, onPlayAll, onGoSearch, onOpen
 
     return (
         <div className="music-discovery">
-            {/* Greeting + search entry */}
-            <div className="music-greet">
-                <div className="music-greet-hello">{greeting.hello}</div>
-                <div className="music-greet-sub">{dailySongs.length > 0 ? `根据你的口味，今天更新了 ${dailySongs.length} 首推荐` : greeting.sub}</div>
+            {/* Apple Music Big Header */}
+            <div className="music-greet am-home-header">
+                <div className="am-home-title">主页</div>
+                <div className="music-greet-sub">{greeting.hello} · {dailySongs.length > 0 ? `今天更新了 ${dailySongs.length} 首推荐` : greeting.sub}</div>
                 <button className="music-search-pill" onClick={onGoSearch}>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
                     <span>{hotSearches[0]?.keyword || "搜索歌曲、歌手、歌单"}</span>
                 </button>
             </div>
 
+            {!hasRecommendContent && !loading && (
+                <div className="am-offline-banner" onClick={onOpenSettings}>
+                    <div>
+                        <b>云端曲库暂未连接</b>
+                        <span>点击检查网易云 API 设置，或直接播放本地音乐</span>
+                    </div>
+                    <span className="am-offline-arrow">设置 ›</span>
+                </div>
+            )}
+
+            {localTracks.length > 0 && (
+                <MusicSection title="继续听 · 本地曲库" action={`${localTracks.length} 首`}>
+                    <div className="music-rail">
+                        {localTracks.slice(0, 10).map(t => (
+                            <div key={t.id} className="music-rail-card" onClick={() => onPlayLocal(t)}>
+                                <div className="music-rail-cover am-local-cover">
+                                    {t.coverUrl ? <img src={t.coverUrl} alt="" /> : (
+                                        <div className="am-local-cover-art">♪</div>
+                                    )}
+                                </div>
+                                <div className="music-rail-name">{t.title}</div>
+                                <div className="am-rail-sub">{t.artist || "本地音乐"}</div>
+                            </div>
+                        ))}
+                    </div>
+                </MusicSection>
+            )}
+
+            {!hasRecommendContent && localTracks.length === 0 && !loading && (
+                <div className="am-featured-empty" onClick={onGoLocal}>
+                    <div className="am-featured-empty-badge">为你精选</div>
+                    <div className="am-featured-empty-title">导入你的第一首歌</div>
+                    <div className="am-featured-empty-sub">前往「本地」上传音频，或在右上角配置可用的网易云 API</div>
+                </div>
+            )}
+
             {loading && !hasRecommendContent ? (
-                <div className="music-empty"><div className="music-empty-text">加载推荐中...</div></div>
+                <div className="music-empty"><div className="music-empty-text">正在同步云端推荐...</div></div>
             ) : (
                 <>
                     {/* Daily recommendation hero card — opens the daily page */}
@@ -729,7 +797,9 @@ function DailySongsPage({ songs, player, formatTime, onPlayNetease, onPlayAll }:
 }
 
 // ── Mine Tab（网易云「我的」页式排版：全部真数据，拿不到的板块直接隐藏） ──
-function MineTab({ player, formatTime, onPlayNetease, onPlayAll, activePlaylist, setActivePlaylist, playlists, loading, onToast, onGoLocal, onOpenSettings }: {
+function MineTab({ localTracks, onPlayLocal, player, formatTime, onPlayNetease, onPlayAll, activePlaylist, setActivePlaylist, playlists, loading, onToast, onGoLocal, onOpenSettings }: {
+    localTracks: MusicTrack[];
+    onPlayLocal: (t: MusicTrack) => void;
     player: MusicControlsValue;
     formatTime: (s: number) => string;
     onPlayNetease: (r: NeteaseSearchResult) => void;
@@ -875,6 +945,31 @@ function MineTab({ player, formatTime, onPlayNetease, onPlayAll, activePlaylist,
 
     return (
         <div className="music-discovery music-mine">
+            <div className="am-library-top">
+                <div className="am-home-title">资料库</div>
+                <div className="am-library-group">
+                    <button className="am-library-row" onClick={() => { setMineTab("music"); setMineSub("created"); }}>
+                        <span className="am-library-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg></span>
+                        <span className="am-library-label">歌单</span>
+                        <span className="am-library-meta">{playlists.length} 个 ›</span>
+                    </button>
+                    <button className="am-library-row" onClick={() => { setMineTab("music"); setMineSub("album"); }}>
+                        <span className="am-library-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="4" width="16" height="16" rx="3" /><circle cx="12" cy="12" r="3" /></svg></span>
+                        <span className="am-library-label">专辑</span>
+                        <span className="am-library-meta">{subAlbums.length} 张 ›</span>
+                    </button>
+                    <button className="am-library-row" onClick={onGoLocal}>
+                        <span className="am-library-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg></span>
+                        <span className="am-library-label">已下载 / 本地歌曲</span>
+                        <span className="am-library-meta">{localTracks.length} 首 ›</span>
+                    </button>
+                    <button className="am-library-row" onClick={() => { setMineTab("music"); setMineSub("recent"); }}>
+                        <span className="am-library-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span>
+                        <span className="am-library-label">最近播放</span>
+                        <span className="am-library-meta">{recentList.length} 首 ›</span>
+                    </button>
+                </div>
+            </div>
             {/* 头部：无独立背景，整页共用 App 背景 */}
             <div className="music-mine-hero">
                 <div className="music-mine-hero-body">
