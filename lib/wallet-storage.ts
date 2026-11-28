@@ -1,15 +1,75 @@
-import { kvGet, kvSet, registerKvMigration } from "./kv-db";
-import type { WalletAccountType, WalletCard, WalletPaymentInput, WalletPaymentResult, WalletState, WalletTransaction } from "./wallet-types";
+import { kvGet, kvRemove, kvSet, registerDynamicPrefix, registerKvMigration } from "./kv-db";
+import { loadBindingConfig, loadUserIdentities, resolveUserIdentity } from "./settings-storage";
+import { normalizeWalletFixedRules } from "./wallet-fixed-rules";
+import type { WalletAccountType, WalletCard, WalletCurrency, WalletPaymentInput, WalletPaymentResult, WalletState, WalletTransaction } from "./wallet-types";
 
 const WALLET_STATE_KEY = "ai_phone_wallet_state_v1";
 const LEGACY_DEFAULT_WALLET_CARD_ID = "wallet_default_balance_card";
 const DEFAULT_WALLET_BANK_CARD_ID = "wallet_default_bank_card";
 const DEFAULT_WALLET_BALANCE = 10000;
+const CHARACTER_WALLET_PREFIX = "ai_phone_character_wallet_v1_";
+const USER_WALLET_PREFIX = "ai_phone_user_wallet_v1_";
 
 export const WALLET_BALANCE_ACCOUNT_ID = "wallet_balance_account";
 export const WALLET_UPDATED_EVENT = "wallet-state-updated";
 
+// ── 多币种（固定收支 / 重新开档依赖）──
+export const WALLET_CURRENCIES: WalletCurrency[] = ["CNY", "KRW", "JPY", "USD", "EUR", "HKD", "TWD", "AUD"];
+export const WALLET_REFERENCE_RATES: Record<string, number> = { CNY: 1, KRW: 0.0052, JPY: 0.047, USD: 7.1, EUR: 8.25, HKD: 0.91, TWD: 0.22, AUD: 4.8 };
+export type CustomWalletCurrency = { code: string; rate: number; symbol: string };
+const CUSTOM_CURRENCIES_KEY = "ai_phone_wallet_custom_currencies_v1";
+
+export function getCustomWalletCurrencies(): CustomWalletCurrency[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed = JSON.parse(kvGet(CUSTOM_CURRENCIES_KEY) || "[]") as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is CustomWalletCurrency => Boolean(item && typeof item === "object" && /^[A-Z]{3}$/.test(String((item as CustomWalletCurrency).code)) && Number.isFinite(Number((item as CustomWalletCurrency).rate)) && Number((item as CustomWalletCurrency).rate) > 0)).map(item => ({ code: item.code, rate: Number(item.rate), symbol: String(item.symbol || item.code).slice(0, 12) }));
+  } catch { return []; }
+}
+export function syncCustomWalletCurrencies(): void {
+  for (const item of getCustomWalletCurrencies()) {
+    if (!WALLET_CURRENCIES.includes(item.code)) WALLET_CURRENCIES.push(item.code);
+    if (!(item.code in WALLET_REFERENCE_RATES)) WALLET_REFERENCE_RATES[item.code] = item.rate;
+  }
+}
+export function registerCustomWalletCurrency(codeInput: string, rate: number, symbolInput: string): boolean {
+  const code = codeInput.trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(code) || !Number.isFinite(rate) || rate <= 0) return false;
+  if (code in WALLET_REFERENCE_RATES && !getCustomWalletCurrencies().some(item => item.code === code)) return false;
+  const currencies = getCustomWalletCurrencies().filter(item => item.code !== code);
+  kvSet(CUSTOM_CURRENCIES_KEY, JSON.stringify([...currencies, { code, rate, symbol: symbolInput.trim().slice(0, 12) || code }]));
+  if (!WALLET_CURRENCIES.includes(code)) WALLET_CURRENCIES.push(code);
+  WALLET_REFERENCE_RATES[code] = rate;
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT));
+  return true;
+}
+export function walletCurrency(value: unknown): WalletCurrency {
+  syncCustomWalletCurrencies();
+  return WALLET_CURRENCIES.includes(value as WalletCurrency) ? value as WalletCurrency : "CNY";
+}
+export function roundWalletMoney(value: number, currency: WalletCurrency): number {
+  return Math.round(value * (currency === "KRW" || currency === "JPY" ? 1 : 100)) / (currency === "KRW" || currency === "JPY" ? 1 : 100);
+}
+export function exchangeWalletAmount(amount: number, from: WalletCurrency, to: WalletCurrency): number {
+  syncCustomWalletCurrencies();
+  const rate = (WALLET_REFERENCE_RATES[from] || 1) / (WALLET_REFERENCE_RATES[to] || 1);
+  return roundWalletMoney(amount * rate, to);
+}
+export function formatCurrencyAmount(amount: number, currency: WalletCurrency): string {
+  const symbol: Record<string, string> = { CNY: "¥", KRW: "₩", JPY: "¥", USD: "$", EUR: "€", HKD: "HK$", TWD: "NT$", AUD: "A$" };
+  const customSymbol = getCustomWalletCurrencies().find(item => item.code === currency)?.symbol;
+  const formatted = Math.abs(amount).toLocaleString("zh-CN", { minimumFractionDigits: currency === "KRW" || currency === "JPY" ? 0 : 2, maximumFractionDigits: currency === "KRW" || currency === "JPY" ? 0 : 2 });
+  return `${amount < 0 ? "-" : ""}${customSymbol || symbol[currency] || currency + " "}${formatted}${currency === "JPY" ? " JPY" : ""}`;
+}
+
+export function getActiveUserWalletIdentityId(): string | null {
+  return resolveUserIdentity()?.id || null;
+}
+
 registerKvMigration(WALLET_STATE_KEY);
+registerDynamicPrefix(CHARACTER_WALLET_PREFIX);
+registerDynamicPrefix(USER_WALLET_PREFIX);
 
 function cleanText(value: unknown, maxLength: number): string {
   return String(value ?? "").replace(/\u0000/g, "").trim().slice(0, maxLength);
@@ -88,7 +148,7 @@ function normalizeTransaction(value: unknown): WalletTransaction | null {
   const cardId = rawCardId === LEGACY_DEFAULT_WALLET_CARD_ID ? WALLET_BALANCE_ACCOUNT_ID : rawCardId;
   const title = cleanText(record.title, 120);
   const rawKind = cleanText(record.kind, 40);
-  const kind = rawKind === "payment" || rawKind === "adjustment" || rawKind === "transfer_out" || rawKind === "refund"
+  const kind = rawKind === "payment" || rawKind === "adjustment" || rawKind === "transfer_out" || rawKind === "refund" || rawKind === "currency_exchange"
     ? rawKind
     : "transfer_in";
   if (!id || !cardId || !title) return null;
@@ -105,6 +165,15 @@ function normalizeTransaction(value: unknown): WalletTransaction | null {
     detail: cleanText(record.detail, 400),
     balanceAfter: normalizeMoney(record.balanceAfter),
     relatedOrderId: cleanText(record.relatedOrderId, 120) || undefined,
+    currency: record.currency ? walletCurrency(record.currency) : undefined,
+    originalCurrency: record.originalCurrency ? walletCurrency(record.originalCurrency) : undefined,
+    originalAmount: Number.isFinite(Number(record.originalAmount)) ? Number(record.originalAmount) : undefined,
+    exchangeRate: Number.isFinite(Number(record.exchangeRate)) ? Number(record.exchangeRate) : undefined,
+    exchangeToCurrency: record.exchangeToCurrency ? walletCurrency(record.exchangeToCurrency) : undefined,
+    exchangeToAmount: Number.isFinite(Number(record.exchangeToAmount)) ? Number(record.exchangeToAmount) : undefined,
+    relatedMessageId: cleanText(record.relatedMessageId, 120) || undefined,
+    source: record.source === "generated" || record.source === "manual" ? record.source : undefined,
+    credit: record.credit === true,
   };
 }
 
@@ -122,6 +191,27 @@ function normalizeWalletState(state: WalletState): WalletState {
     transactions: state.transactions.slice(0, 300),
     defaultCardId,
     updatedAt: state.updatedAt || now,
+    // 新增字段：仅做透传/默认值，不改本地既有的余额与卡片行为。
+    financeEpoch: typeof state.financeEpoch === "string" ? state.financeEpoch : undefined,
+    resetAt: state.resetAt && Number.isFinite(Date.parse(state.resetAt)) ? state.resetAt : undefined,
+    fixedRules: normalizeWalletFixedRules(state.fixedRules, WALLET_CURRENCIES),
+    fixedSettlements: state.fixedSettlements || {},
+    fixedDebtBalances: state.fixedDebtBalances || {},
+    processedReferences: state.processedReferences || {},
+    blockedMessageIds: Array.isArray(state.blockedMessageIds) ? state.blockedMessageIds.filter(id => typeof id === "string") : [],
+    currencyBalances: Object.fromEntries(WALLET_CURRENCIES.filter(currency => currency !== "CNY").map(currency => [currency, roundWalletMoney(Math.max(0, Number(state.currencyBalances?.[currency]) || 0), currency)])),
+    primaryCurrency: walletCurrency(state.primaryCurrency),
+    displayCurrency: walletCurrency(state.displayCurrency),
+    autoConvertReceived: state.autoConvertReceived === true,
+    wealthLevel: state.wealthLevel,
+    incomeSources: state.incomeSources,
+    generateLivingTransactions: state.generateLivingTransactions === true,
+    commonCurrencies: Array.isArray(state.commonCurrencies) ? state.commonCurrencies.filter(c => WALLET_CURRENCIES.includes(c)) : [],
+    creditEnabled: state.creditEnabled === true,
+    creditMaskedNumber: state.creditMaskedNumber,
+    creditDebts: state.creditDebts || {},
+    lastLivingRefreshAt: state.lastLivingRefreshAt,
+    roleAssetsInitialized: state.roleAssetsInitialized === true,
   };
 }
 
@@ -145,6 +235,10 @@ export function createDefaultWalletState(): WalletState {
     }],
     defaultCardId: card.id,
     updatedAt: now,
+    currencyBalances: {},
+    primaryCurrency: "CNY",
+    displayCurrency: "CNY",
+    autoConvertReceived: false,
   };
 }
 
@@ -165,39 +259,79 @@ function migrateLegacyParsedState(parsed: Record<string, unknown>): WalletState 
     : [];
   const defaultCardId = cleanText(parsed.defaultCardId, 120);
   return normalizeWalletState({
+    financeEpoch: parsed.financeEpoch as WalletState["financeEpoch"],
+    resetAt: parsed.resetAt as WalletState["resetAt"],
+    fixedRules: parsed.fixedRules as WalletState["fixedRules"],
+    fixedSettlements: parsed.fixedSettlements as WalletState["fixedSettlements"],
+    fixedDebtBalances: parsed.fixedDebtBalances as WalletState["fixedDebtBalances"],
+    processedReferences: parsed.processedReferences as WalletState["processedReferences"],
+    blockedMessageIds: parsed.blockedMessageIds as WalletState["blockedMessageIds"],
     balance,
     cards: normalizedCards,
     transactions,
     defaultCardId: normalizedCards.some(card => card.id === defaultCardId) ? defaultCardId : normalizedCards[0].id,
     updatedAt: cleanText(parsed.updatedAt, 80) || now,
+    currencyBalances: parsed.currencyBalances && typeof parsed.currencyBalances === "object" ? parsed.currencyBalances as WalletState["currencyBalances"] : {},
+    primaryCurrency: walletCurrency(parsed.primaryCurrency),
+    displayCurrency: walletCurrency(parsed.displayCurrency),
+    autoConvertReceived: parsed.autoConvertReceived === true,
+    wealthLevel: cleanText(parsed.wealthLevel, 120),
+    incomeSources: cleanText(parsed.incomeSources, 500),
+    generateLivingTransactions: parsed.generateLivingTransactions === true,
+    commonCurrencies: Array.isArray(parsed.commonCurrencies) ? parsed.commonCurrencies as WalletCurrency[] : [],
+    creditEnabled: parsed.creditEnabled === true,
+    creditMaskedNumber: cleanText(parsed.creditMaskedNumber, 40) || undefined,
+    creditDebts: parsed.creditDebts && typeof parsed.creditDebts === "object" ? parsed.creditDebts as WalletState["creditDebts"] : {},
+    lastLivingRefreshAt: cleanText(parsed.lastLivingRefreshAt, 80) || undefined,
+    roleAssetsInitialized: parsed.roleAssetsInitialized === true,
   });
 }
 
-export function loadWalletState(): WalletState {
+/**
+ * 存储键：无 owner/identity 时沿用本地原来的单钱包键（行为完全不变）；
+ * 仅有传入角色/身份时才使用独立命名空间（固定收支/重新开档的多账户能力）。
+ */
+function walletKey(ownerId?: string, userIdentityId?: string): string {
+  if (ownerId) return `${CHARACTER_WALLET_PREFIX}${ownerId}`;
+  if (userIdentityId) return `${USER_WALLET_PREFIX}${encodeURIComponent(userIdentityId)}`;
+  return WALLET_STATE_KEY;
+}
+
+export function loadWalletState(ownerId?: string, userIdentityId?: string): WalletState {
   if (typeof window === "undefined") return createDefaultWalletState();
+  const key = walletKey(ownerId, userIdentityId);
   try {
-    const raw = kvGet(WALLET_STATE_KEY);
+    const raw = kvGet(key);
     if (!raw) {
       const next = createDefaultWalletState();
-      saveWalletState(next);
-      return next;
+      if (ownerId) { next.balance = 0; next.transactions = []; next.primaryCurrency = "KRW"; next.displayCurrency = "KRW"; }
+      return saveWalletState(next, ownerId, userIdentityId);
     }
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const next = migrateLegacyParsedState(parsed);
-    if (!("balance" in parsed) || next.cards.length === 0) saveWalletState(next);
+    if (!("balance" in parsed) || next.cards.length === 0) saveWalletState(next, ownerId, userIdentityId);
     return next;
   } catch {
     const next = createDefaultWalletState();
-    saveWalletState(next);
-    return next;
+    if (ownerId) { next.balance = 0; next.transactions = []; next.primaryCurrency = "KRW"; next.displayCurrency = "KRW"; }
+    return saveWalletState(next, ownerId, userIdentityId);
   }
 }
 
-export function saveWalletState(state: WalletState): WalletState {
+export function saveWalletState(state: WalletState, ownerId?: string, userIdentityId?: string, replaceEpoch = false): WalletState {
+  const key = walletKey(ownerId, userIdentityId);
+  if (!replaceEpoch) {
+    const raw = kvGet(key);
+    if (raw) {
+      let epoch: string | undefined;
+      try { epoch = JSON.parse(raw).financeEpoch; } catch { /* ignore */ }
+      if (epoch && epoch !== state.financeEpoch) throw new Error("钱包已重置，旧操作没有写入，请重新打开后重试。");
+    }
+  }
   const next = normalizeWalletState({ ...state, updatedAt: new Date().toISOString() });
-  kvSet(WALLET_STATE_KEY, JSON.stringify(next));
+  kvSet(key, JSON.stringify(next));
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT, { detail: next }));
+    window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT, { detail: { ownerId, userIdentityId: ownerId ? undefined : userIdentityId || getActiveUserWalletIdentityId(), state: next } }));
   }
   return next;
 }
@@ -491,4 +625,32 @@ export function payWithWalletBalance(input: Omit<WalletPaymentInput, "accountId"
 
 export function payWithWalletCard(input: WalletPaymentInput): WalletPaymentResult {
   return payWithWalletAccount({ ...input, accountId: input.cardId || input.accountId });
+}
+
+// ── 固定收支 / 重新开档：余额与凭证 helper（纯增补）──
+
+export function getWalletCurrencyBalance(state: WalletState, currency: WalletCurrency): number {
+  return currency === "CNY" ? normalizeMoney(state.balance) : (state.currencyBalances?.[currency] ?? 0);
+}
+
+export function getWalletAssetEstimate(state: WalletState, currency: WalletCurrency = state.displayCurrency): number {
+  syncCustomWalletCurrencies();
+  return roundWalletMoney(WALLET_CURRENCIES.reduce((sum, item) => sum + (getWalletCurrencyBalance(state, item) - (state.creditDebts?.[item] || 0) - (state.fixedRules || []).filter(r => r.kind === "debt" && r.debtTarget === "loan" && r.currency === item).reduce((s, r) => s + (state.fixedDebtBalances?.[r.id] ?? r.principal ?? 0), 0)) * (WALLET_REFERENCE_RATES[item] || 1) / (WALLET_REFERENCE_RATES[currency] || 1), 0), currency);
+}
+
+export function getWalletVisibleCurrencies(state: WalletState): WalletCurrency[] {
+  const used = state.transactions.map(tx => tx.currency).filter((c): c is WalletCurrency => Boolean(c));
+  return WALLET_CURRENCIES.filter(currency => currency === state.primaryCurrency || state.commonCurrencies?.includes(currency) || getWalletCurrencyBalance(state, currency) !== 0 || (state.creditDebts?.[currency] || 0) !== 0 || used.includes(currency));
+}
+
+export function walletResetReceipts(state: WalletState): NonNullable<WalletState["processedReferences"]> {
+  const receipts: NonNullable<WalletState["processedReferences"]> = { ...state.processedReferences };
+  for (const tx of state.transactions) {
+    const kind = tx.kind === "currency_exchange" ? "exchange" : tx.kind === "payment" ? "payment" : tx.amount > 0 && !tx.credit ? "credit" : undefined;
+    if (!kind) continue;
+    const receipt = { id: tx.id, amount: tx.amount, currency: tx.currency, kind: tx.kind, credit: tx.credit, cardId: tx.cardId, accountType: tx.accountType };
+    if (tx.relatedOrderId) receipts[`${kind}:order:${tx.relatedOrderId}`] = receipt;
+    if (tx.relatedMessageId) receipts[`${kind}:message:${tx.relatedMessageId}`] = receipt;
+  }
+  return receipts;
 }

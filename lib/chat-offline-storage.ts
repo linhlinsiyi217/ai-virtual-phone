@@ -271,3 +271,83 @@ export function getChatOfflineTurnPreview(turn: ChatOfflineTurn | null): string 
     const text = compactProjectionText(source, 60);
     return text ? `[线下] ${text}` : "";
 }
+
+// ── 面对面模式：线下场景 / 归档（纯增补，来自 Tutumaver）──
+
+const CHAT_OFFLINE_SCENES_PREFIX = "ai_phone_chat_offline_scenes:";
+registerDynamicPrefix(CHAT_OFFLINE_SCENES_PREFIX);
+
+export type ChatOfflineScene = {
+    id: string; sessionId: string; characterId: string; title: string; startedAt: string;
+    storyStartedAt?: string; storyEndedAt?: string; status?: "active" | "paused"; pausedAt?: string;
+};
+export type ChatOfflineArchive = ChatOfflineScene & {
+    participantIds?: string[]; endedAt: string; archivedAt?: string; summary: string; memoryId?: string; memoryTarget?: "short_term" | "long_term"; turns: ChatOfflineTurn[];
+};
+export type ChatOfflineSceneState = { version: 1; active?: ChatOfflineScene; archives: ChatOfflineArchive[] };
+
+export function loadChatOfflineSceneState(sessionId: string): ChatOfflineSceneState | null {
+    try {
+        const raw = kvGet(CHAT_OFFLINE_SCENES_PREFIX + sessionId);
+        if (!raw) return null;
+        const value = JSON.parse(raw) as ChatOfflineSceneState;
+        if (value.version !== 1 || !Array.isArray(value.archives)) return null;
+        return value;
+    } catch { return null; }
+}
+function saveSceneState(sessionId: string, state: ChatOfflineSceneState): void {
+    kvSet(CHAT_OFFLINE_SCENES_PREFIX + sessionId, JSON.stringify(state));
+}
+export function ensureChatOfflineScene(sessionId: string, characterId: string): ChatOfflineScene {
+    const state = loadChatOfflineSceneState(sessionId) || { version: 1 as const, archives: [] };
+    const archivedIds = new Set(state.archives.flatMap(archive => (archive.turns || []).map(turn => turn.id)));
+    const stored = loadChatOfflineTurns(sessionId);
+    const pending = stored.filter(turn => !archivedIds.has(turn.id));
+    if (pending.length !== stored.length) saveChatOfflineTurns(sessionId, pending);
+    if (state.active) return state.active;
+    const active: ChatOfflineScene = { id: createTurnId().replace("offline_", "offline_scene_"), sessionId, characterId,
+        title: "", status: "active", startedAt: pending[0]?.createdAt || new Date().toISOString() };
+    saveSceneState(sessionId, { ...state, active });
+    return active;
+}
+export const OFFLINE_SCENE_UPDATED = "chat-offline-scene-updated";
+export function updateChatOfflineScene(sessionId: string, patch: Partial<Pick<ChatOfflineScene, "storyStartedAt" | "storyEndedAt" | "status" | "title">>): void {
+    const state = loadChatOfflineSceneState(sessionId);
+    if (!state?.active) return;
+    const active = { ...state.active, ...patch };
+    if (patch.status === "paused") active.pausedAt = new Date().toISOString();
+    else if (patch.status === "active") delete active.pausedAt;
+    saveSceneState(sessionId, { ...state, active });
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(OFFLINE_SCENE_UPDATED));
+}
+function notifyOfflineMemorySources() {
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("memory-sources-updated"));
+}
+export function updateChatOfflineArchive(sessionId: string, archive: ChatOfflineArchive): void {
+    const state = loadChatOfflineSceneState(sessionId);
+    if (!state) throw new Error("归档不存在。");
+    saveSceneState(sessionId, { ...state, archives: state.archives.map(item => item.id === archive.id ? archive : item) });
+    notifyOfflineMemorySources();
+}
+export function deleteChatOfflineArchive(sessionId: string, archiveId: string): void {
+    const state = loadChatOfflineSceneState(sessionId);
+    if (!state) return;
+    saveSceneState(sessionId, { ...state, archives: state.archives.filter(item => item.id !== archiveId) });
+    notifyOfflineMemorySources();
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(OFFLINE_SCENE_UPDATED));
+}
+export function assertChatOfflineSceneUnchanged(sessionId: string, sceneId: string, expectedTurns: string): ChatOfflineScene {
+    const active = loadChatOfflineSceneState(sessionId)?.active;
+    if (!active || active.id !== sceneId || JSON.stringify(loadChatOfflineTurns(sessionId)) !== expectedTurns)
+        throw new Error("本次线下记录已变化，请重新生成摘要，原文仍然保留。");
+    return active;
+}
+export function archiveChatOfflineScene(archive: ChatOfflineArchive, expectedTurns: string): void {
+    const state = loadChatOfflineSceneState(archive.sessionId);
+    if (state?.archives.some(item => item.id === archive.id)) return;
+    assertChatOfflineSceneUnchanged(archive.sessionId, archive.id, expectedTurns);
+    saveSceneState(archive.sessionId, { version: 1, archives: [...(state?.archives || []), archive] });
+    const archivedIds = new Set(archive.turns.map(turn => turn.id));
+    saveChatOfflineTurns(archive.sessionId, loadChatOfflineTurns(archive.sessionId).filter(turn => !archivedIds.has(turn.id)));
+    notifyOfflineMemorySources();
+}

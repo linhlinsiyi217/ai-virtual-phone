@@ -69,6 +69,16 @@ export type ChatSession = {
     alias?: string;
     videoBackground?: string;
     voiceBackground?: string;
+    /** 通话外观（通话美化）：单独会话覆盖全局的通话视觉配置引用。 */
+    callAppearance?: string;
+    /** 面对面模式：该会话启用「线上走线下」面对面对话。 */
+    faceToFaceEnabled?: boolean;
+    faceToFaceActions?: boolean;
+    faceToFaceActionPrompt?: string;
+    faceToFaceActionColor?: string;
+    faceToFaceActionSize?: number;
+    /** 群聊成员昵称映射（characterId | "self" → 显示名）。 */
+    groupNicknames?: Record<string, string>;
     isBlacklisted?: boolean;
     customCSS?: string;
     isMuted?: boolean;
@@ -157,6 +167,10 @@ export type ChatMessage = {
     toolExecutionId?: string; // Links visible tool attachments to their persisted tool result
     editableResponseText?: string; // Processed text shown in the reply editor
     isRetracted?: boolean;
+    /** 面对面模式：该消息属于面对面对话（不同于线上聊天）。 */
+    faceToFaceMode?: true;
+    /** 面对面段落类型：口语 / 现场动作描写。 */
+    faceToFaceKind?: "speech" | "action";
     mediaType?: "image" | "audio" | "video"
         | "red_packet" | "transfer" | "location"
         | "poke" | "sticker" | "quote" | "dice"
@@ -203,6 +217,7 @@ export type ChatMessage = {
         walletTransactionId?: string; // 发送红包/转账时扣款流水
         walletRefundTransactionId?: string; // 被拒收/退回时退款流水
         walletDepositTransactionId?: string; // 领取红包/转账时入账流水
+        callAudienceIds?: string[]; // 通话文字归档：该行实际在场的角色快照
         shoppingGiftId?: string; // 购物订单中的可送礼物实例 ID
         giftOrderId?: string;    // 礼物来源订单 ID
         giftItemId?: string;     // 礼物来源商品 ID
@@ -434,6 +449,12 @@ export type ChatAppSettings = {
     floatingDockEnabled?: boolean; // 悬浮球贴边半隐藏收拢模式（默认关）
     /** 用剧情 APP 取代聊天输入栏原“线下模式”入口。 */
     storyAsOfflineMode?: boolean;
+    /** 通话美化：语音/视频通话外观分组配置（可选，缺省用默认）。 */
+    callVisualAppearance?: import("./chat-call-appearance").CallVisualSettings;
+    /** 通话美化：用户自己头像的全局通话外观。 */
+    globalUserCallAppearance?: string;
+    /** 用户本人（非角色）的全局语音配置 id，离线对话朗读用。 */
+    globalUserVoiceConfigId?: string;
 };
 
 // ── 聊天提示音配置 ────────────────────────────────────────────────

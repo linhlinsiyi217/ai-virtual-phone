@@ -53,6 +53,7 @@ import {
     type LlmToolDefinition,
 } from "./llm-provider-adapter";
 import { setDebugPromptSnapshot, type DebugPromptSnapshot } from "./debug-store";
+import { faceToFaceInstruction } from "./chat-face-to-face";
 import { extractFinishReason } from "./api-helpers";
 import { fetchLlmPayload } from "./llm-http";
 import { loadMemoryConfig, incrementEventCounter } from "./memory-storage";
@@ -364,6 +365,8 @@ type ChatPromptBuildOptions = {
     forceEnableTools?: boolean;
     /** 合并功能补齐：线下补全时是否纳入直聊条目。 */
     includeDirectChatEntries?: boolean;
+    /** 通话格式指令存在时不注入面对面规则（通话有独立的话术协议）。 */
+    callFormatInstruction?: string;
 };
 
 function matchesPromptProfileRef(prompt: { identifier: string; name?: string }, refs: Set<string>): boolean {
@@ -939,6 +942,7 @@ export async function sendLLMRequest(
     meta?: { characterName?: string; userName?: string },
     options?: {
         skipOutputRegex?: boolean;
+        skipWorldline?: boolean;
         includeReasoning?: boolean;
         /** 供调用方捕获模型思维链（reasoning）内容，不影响返回文本 */
         onReasoning?: (text: string) => void;
@@ -1291,6 +1295,7 @@ export async function sendLLMToolRequest(
     meta?: { characterName?: string; userName?: string },
     options?: {
         skipOutputRegex?: boolean;
+        skipWorldline?: boolean;
         includeReasoning?: boolean;
         appId?: string;
         appTags?: string[];
@@ -1996,6 +2001,13 @@ export async function buildChatPromptMessages(
         });
     }
     appendEmptyGenerateGuardMessage(llmMessages, config, historyForPrompt);
+
+    // 面对面模式（线上走线下）：仅在线上私聊、非通话、非自定义 APP 时注入面对面对话规则。
+    // 会话未开启 faceToFaceEnabled 时 faceToFaceInstruction 返回空串，行为完全不变。
+    if (resolvedAppId === "chat" && !isOfflineMode && !options?.callFormatInstruction && !promptProfile && !(effectiveAppTags ?? []).some(tag => tag === "voice" || tag === "video")) {
+        const face = faceToFaceInstruction(session);
+        if (face) llmMessages.push({ role: "system", content: face });
+    }
 
     return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled };
 }

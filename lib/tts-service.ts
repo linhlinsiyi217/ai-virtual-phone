@@ -2,8 +2,15 @@
 
 import type { VoiceApiConfig, ContentAppId } from "./settings-types";
 import { loadVoiceConfigs, loadBindingConfig, resolveBinding } from "./settings-storage";
+import { loadChatAppSettings } from "./chat-storage";
 
 export type VoiceApiConfigResolved = VoiceApiConfig;
+
+/** 用户本人（非角色）的全局语音配置；离线对话朗读用。 */
+export function resolveUserVoiceConfig(): VoiceApiConfig | null {
+    const id = loadChatAppSettings().globalUserVoiceConfigId;
+    return id ? loadVoiceConfigs().find(c => c.id === id) || null : null;
+}
 
 /**
  * Resolve the TTS voice config for a character via the binding cascade.
@@ -348,7 +355,9 @@ function decodeAudio(ctx: AudioContext, data: ArrayBuffer): Promise<AudioBuffer>
  * keep-alive on" bug — the keep-alive's looping silent <audio> was what kept the
  * context alive). Bonus: media-element playback also obeys hardware volume keys.
  */
-export function playAudioBlobViaMediaElement(blob: Blob): { promise: Promise<void>; abort: () => void } {
+export function playAudioBlobViaMediaElement(blob: Blob, onStart?: () => void, reportErrors = false): { promise: Promise<void>; abort: () => void } {
+    if (onStart) onStart();
+    void reportErrors;
     return playAudioBlobElement(blob);
 }
 

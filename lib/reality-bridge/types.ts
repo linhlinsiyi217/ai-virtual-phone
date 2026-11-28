@@ -39,6 +39,10 @@ export type BridgeRuleActions = {
   outbox?: { type: string };
   /** 广播 bridge.data 事件给已订阅的自定义 APP */
   broadcast?: boolean;
+  /** 安卓本机桥：在设备上直接做一件事（手电筒/音量/打开应用…），不经云端。可选，iOS 规则不用。 */
+  deviceAction?: { action: string; args?: Record<string, unknown> };
+  /** 安卓本机桥：规则直接调用已启用的工具/MCP/自定义 APP 工具。可选。 */
+  tool?: { name: string; args?: Record<string, unknown>; characterId?: string };
 };
 
 export type BridgeRule = {
@@ -46,6 +50,8 @@ export type BridgeRule = {
   name: string;
   /** 匹配的数据类型；"*" 匹配全部 */
   matchType: string;
+  /** 命中信号正文里的关键词才触发（空=不限），安卓本机桥按应用名过滤用。可选。 */
+  payloadFilter?: string;
   enabled: boolean;
   process: {
     mode: BridgeProcessMode;
@@ -54,9 +60,20 @@ export type BridgeRule = {
     /** ai 模式：加工提示词，{payload} / {type} 占位 */
     prompt?: string;
   };
+  /** 离线回复库：一行一条，断网时本机随机选用。可选。 */
+  offlineReplies?: string[];
   actions: BridgeRuleActions;
   /** 触发间隔（分钟）：间隔内再次收到同信号只存档不执行；0/缺省 = 每次都触发 */
   cooldownMinutes?: number;
+  /** 延迟执行（分钟）：信号收到后先等再执行，落 IndexedDB 可跨重启。可选。 */
+  delayMinutes?: number;
+  /** 定时触发：不依赖外部信号，到点自执行（daily/weekly/interval）。可选。 */
+  schedule?: {
+    kind: "daily" | "weekly" | "interval";
+    time?: string;
+    weekday?: number;
+    minutes?: number;
+  };
   createdAt: string;
 };
 

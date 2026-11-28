@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, createContext, type CSSProperties, type ReactNode } from "react";
-import { Activity, Check, ChevronRight, Clock, Database, FileText, Fingerprint, Globe, HardDrive, Image, Info, KeyRound, Laptop, Layers, Link2, Loader2, LogOut, MessageSquare, Mic, SlidersHorizontal, UserCircle, Wrench, X, CloudUpload } from "lucide-react";
+import { Activity, CalendarDays, Check, ChevronRight, Clock, CreditCard, Database, FileText, Fingerprint, Globe, HardDrive, Image, Info, KeyRound, Laptop, Layers, LayoutTemplate, Link2, Loader2, LogOut, MessageSquare, Mic, Phone, SlidersHorizontal, UserCircle, Wrench, X, CloudUpload, Zap } from "lucide-react";
 import { ConfirmDialog } from "./ui/modal";
 import { useAccount } from "@/lib/account-context";
 import { isSelfHostedModeEnabled } from "@/lib/self-hosting";
@@ -29,6 +29,13 @@ import { Toggle } from "./ui/form";
 import { loadChatAppSettings, saveChatAppSettings } from "@/lib/chat-storage";
 import { loadKeepAlive, saveKeepAlive } from "@/lib/weixin-storage";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
+import { PerceptionSettings } from "./perception/perception-settings";
+import { DeviceActionSettings } from "./device-action/device-action-settings";
+import { SystemCalendarSettings } from "./system-calendar/system-calendar-settings";
+import { WidgetSettings } from "./widget/widget-settings";
+import { WalletAdvancedSettings } from "./settings/wallet-advanced-settings";
+import { CallBeautifySettings } from "./settings/call-beautify-settings";
+import { FaceToFaceSettings } from "./settings/face-to-face-settings";
 
 export const SettingsContext = createContext<{
     setSubpageTitle: (title: string | null) => void;
@@ -57,6 +64,13 @@ type SubPage =
     | "toolbox"
     | "agentComputer"
     | "moderation"
+    | "perception"
+    | "deviceAction"
+    | "systemCalendar"
+    | "widget"
+    | "walletAdvanced"
+    | "callBeautify"
+    | "faceToFace"
     | "about";
 
 const SETTINGS_MENU = [
@@ -73,6 +87,13 @@ const SETTINGS_MENU = [
     { id: "toolbox", icon: Wrench, label: "聊天工具箱", desc: "外部工具调用", iconColor: BINDING_ACCENTS.voice , glass: "toolbox" },
     { id: "agentComputer", icon: Laptop, label: "角色电脑", desc: "云端小电脑（自部署）", iconColor: BINDING_ACCENTS.memory , glass: "agent-computer" },
     { id: "identity", icon: UserCircle, label: "用户身份", desc: "个人信息", iconColor: BINDING_ACCENTS.identity , glass: "identity" },
+    { id: "perception", icon: Activity, label: "感知", desc: "让角色知道电量、网络与在用应用（安卓本机桥）", iconColor: BINDING_ACCENTS.memory , glass: "" },
+    { id: "deviceAction", icon: Zap, label: "操作设备", desc: "让角色帮你开灯、调音量、打开应用（安卓本机桥）", iconColor: BINDING_ACCENTS.voice , glass: "" },
+    { id: "systemCalendar", icon: CalendarDays, label: "系统日历", desc: "让角色知道你的日程、记下纪念日（安卓本机桥）", iconColor: BINDING_ACCENTS.memory , glass: "" },
+    { id: "widget", icon: LayoutTemplate, label: "桌面小组件", desc: "角色留在桌面上的话（安卓本机桥）", iconColor: BINDING_ACCENTS.memory , glass: "" },
+    { id: "walletAdvanced", icon: CreditCard, label: "钱包高级设置", desc: "固定收支规则 / 重新开档", iconColor: BINDING_ACCENTS.embedding , glass: "" },
+    { id: "callBeautify", icon: Phone, label: "通话美化与归档", desc: "通话外观 / 文字归档", iconColor: BINDING_ACCENTS.voice , glass: "voice" },
+    { id: "faceToFace", icon: MessageSquare, label: "面对面模式", desc: "线上走线下 · 面对面会话", iconColor: CONTENT_APP_ACCENTS.chat , glass: "chat" },
     { id: "about", icon: Info, label: "关于与声明", desc: "版本与协议", iconColor: BINDING_ACCENTS.memory , glass: "about" },
 ] as const;
 
@@ -326,6 +347,20 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                 return <ModerationCenter onNotice={onNotice} />;
             case "identity":
                 return <UserIdentitySettings />;
+            case "perception":
+                return <PerceptionSettings onNotice={onNotice} />;
+            case "deviceAction":
+                return <DeviceActionSettings onNotice={onNotice} />;
+            case "systemCalendar":
+                return <SystemCalendarSettings onNotice={onNotice} />;
+            case "widget":
+                return <WidgetSettings onNotice={onNotice} />;
+            case "walletAdvanced":
+                return <WalletAdvancedSettings onNotice={onNotice} />;
+            case "callBeautify":
+                return <CallBeautifySettings />;
+            case "faceToFace":
+                return <FaceToFaceSettings onNotice={onNotice} />;
             case "about":
                 return <AboutDeclaration />;
             default:
@@ -512,6 +547,11 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                                 </div>
                             </div>
                         </div>
+                        <CardGrid
+                            label="Android Bridge"
+                            labelClassName="settings-menu-section-title"
+                            items={SETTINGS_MENU.filter(item => ["perception", "deviceAction", "systemCalendar", "widget", "walletAdvanced", "callBeautify", "faceToFace"].includes(item.id)).map(makeCardItem)}
+                        />
                         <CardGrid
                             label="User"
                             labelClassName="settings-menu-section-title"
