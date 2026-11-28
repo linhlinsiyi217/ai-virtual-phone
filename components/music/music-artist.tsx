@@ -119,6 +119,12 @@ export default function MusicArtistPage({ artistId, artistName, onClose }: Props
                 <div className="mart-id">
                     <div className="mart-name">{artist?.name || artistName}</div>
                     {stats && <div className="mart-stats">{stats}</div>}
+                    {topSongs.length > 0 && (
+                        <button className="mart-play-pill mp-jelly-btn" onClick={() => { void playSong(topSongs[0]); }}>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                            <span>播放</span>
+                        </button>
+                    )}
                 </div>
             </div>
 

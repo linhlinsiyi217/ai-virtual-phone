@@ -313,7 +313,7 @@ export default function MusicApp({ onClose }: Props) {
                     </button>
                 </div>
                 <div className="music-header-title">
-                    {dailyView ? "每日推荐" : activePlaylist && tab === "recommend" ? "歌单详情" : tab === "recommend" ? "" : tab === "search" ? "搜索" : tab === "mine" ? "我的" : "本地音乐"}
+                    {dailyView ? "每日推荐" : activePlaylist && tab === "recommend" ? "歌单详情" : tab === "recommend" ? "" : tab === "search" ? "搜索" : tab === "mine" ? "资料库" : "本地音乐"}
                 </div>
                 <div className="music-header-right">
                     <button className="music-header-action" onClick={() => setShowSettings(true)} title="设置">
@@ -468,7 +468,7 @@ export default function MusicApp({ onClose }: Props) {
                 {hasNetease && (
                     <button className="music-tabbar-item" {...(tab === "recommend" ? { "data-active": "" } : {})} onClick={() => { setTab("recommend"); setActivePlaylist(null); setDailyView(null); }}>
                         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6h-6v6H3z" /></svg>
-                        <span>推荐</span>
+                        <span>主页</span>
                     </button>
                 )}
                 {hasNetease && (
@@ -480,7 +480,7 @@ export default function MusicApp({ onClose }: Props) {
                 {hasNetease && (
                     <button className="music-tabbar-item" {...(tab === "mine" ? { "data-active": "" } : {})} onClick={() => { setTab("mine"); setActivePlaylist(null); }}>
                         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5" /></svg>
-                        <span>我的</span>
+                        <span>资料库</span>
                     </button>
                 )}
                 <button className="music-tabbar-item" {...(tab === "local" ? { "data-active": "" } : {})} onClick={() => { setTab("local"); setActivePlaylist(null); }}>
@@ -693,8 +693,16 @@ function DailySongsPage({ songs, player, formatTime, onPlayNetease, onPlayAll }:
             <div className="music-playlist-detail-header">
                 <button className="music-playlist-play-all" onClick={() => onPlayAll(songs)}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-                    <span>播放全部</span>
+                    <span>播放</span>
                     <i>{songs.length}首</i>
+                </button>
+                <button className="music-pl-chip music-pl-shuffle-btn" onClick={() => {
+                    player.setPlayMode("shuffle");
+                    const shuffled = [...songs].sort(() => Math.random() - 0.5);
+                    onPlayAll(shuffled);
+                }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 4l3 3-3 3M18 14l3 3-3 3M3 7h3a5 5 0 0 1 5 5 5 5 0 0 0 5 5h5M21 7h-5a5 5 0 0 0-3.16 1.13M3 17h3a5 5 0 0 0 3.16-1.13" /></svg>
+                    <span>随机播放</span>
                 </button>
             </div>
             <div className="music-list">
@@ -1409,11 +1417,21 @@ function PlaylistsTab({ player, formatTime, onPlayNetease, onPlayAll, activePlay
                 )}
                 <div className="music-playlist-detail-header">
                     {tracks.length > 0 && (
-                        <button className="music-playlist-play-all" onClick={() => onPlayAll(tracks)}>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-                            <span>播放全部</span>
-                            <i>{tracks.length}首</i>
-                        </button>
+                        <>
+                            <button className="music-playlist-play-all" onClick={() => onPlayAll(tracks)}>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                                <span>播放</span>
+                                <i>{tracks.length}首</i>
+                            </button>
+                            <button className="music-pl-chip music-pl-shuffle-btn" onClick={() => {
+                                player.setPlayMode("shuffle");
+                                const shuffled = [...tracks].sort(() => Math.random() - 0.5);
+                                onPlayAll(shuffled);
+                            }}>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 4l3 3-3 3M18 14l3 3-3 3M3 7h3a5 5 0 0 1 5 5 5 5 0 0 0 5 5h5M21 7h-5a5 5 0 0 0-3.16 1.13M3 17h3a5 5 0 0 0 3.16-1.13" /></svg>
+                                <span>随机播放</span>
+                            </button>
+                        </>
                     )}
                     <button
                         className="music-pl-chip"

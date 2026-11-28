@@ -1,6 +1,6 @@
-// components/music/music-player.tsx — Full-screen immersive music player
-// Two visual states: cover (ambient flowing background) and glow lyrics.
-// A vinyl mode is kept as a switchable style for nostalgia.
+// components/music/music-player.tsx — Full-screen immersive Apple Music style player
+// Features: cover ambient glow, Liquid Glass ··· menu, Lossless badge modal,
+// interactive volume & scrub bar, synced glow lyrics + lyric share card, credits, sleep timer.
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -20,32 +20,18 @@ import { loadMusicBg, playerBgStyle, MUSIC_BG_EVENT, type MusicBgConfig } from "
 
 const PLAY_MODE_ICONS: Record<PlayMode, { svg: string; label: string }> = {
     sequence: {
-        svg: `<path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>`,
+        svg: `<path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`,
         label: "顺序播放",
     },
     shuffle: {
-        svg: `<path d="M18 4l3 3-3 3M18 14l3 3-3 3M3 7h3a5 5 0 0 1 5 5 5 5 0 0 0 5 5h5M21 7h-5a5 5 0 0 0-3.16 1.13M3 17h3a5 5 0 0 0 3.16-1.13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+        svg: `<path d="M18 4l3 3-3 3M18 14l3 3-3 3M3 7h3a5 5 0 0 1 5 5 5 5 0 0 0 5 5h5M21 7h-5a5 5 0 0 0-3.16 1.13M3 17h3a5 5 0 0 0 3.16-1.13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
         label: "随机播放",
     },
     "repeat-one": {
-        svg: `<path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><text x="12" y="15" text-anchor="middle" fill="currentColor" font-size="8" font-weight="bold">1</text>`,
+        svg: `<path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><text x="12" y="15" text-anchor="middle" fill="currentColor" font-size="8" font-weight="bold">1</text>`,
         label: "单曲循环",
     },
 };
-
-const WAVE_BAR_COUNT = 44;
-
-/** Deterministic waveform heights per track so the bar shape is stable. */
-function waveHeights(seedText: string): number[] {
-    let seed = 0;
-    for (let i = 0; i < seedText.length; i++) seed = (seed * 31 + seedText.charCodeAt(i)) % 100000;
-    const heights: number[] = [];
-    for (let i = 0; i < WAVE_BAR_COUNT; i++) {
-        const v = Math.abs(Math.sin(seed * 0.37 + i * 0.9) * 0.6 + Math.sin(seed * 0.11 + i * 2.3) * 0.4);
-        heights.push(6 + Math.round(v * 16));
-    }
-    return heights;
-}
 
 function formatCount(value: number): string {
     if (!Number.isFinite(value) || value <= 0) return "";
@@ -72,15 +58,25 @@ export default function MusicPlayer() {
     const [bgCfg, setBgCfg] = useState<MusicBgConfig>(() => loadMusicBg());
     const [commentTotal, setCommentTotal] = useState(0);
 
+    // Apple Music UI overlays
+    const [showMoreMenu, setShowMoreMenu] = useState(false);
+    const [showLosslessModal, setShowLosslessModal] = useState(false);
+    const [showCreditsModal, setShowCreditsModal] = useState(false);
+    const [showSleepTimerModal, setShowSleepTimerModal] = useState(false);
+    const [sleepTimerMinutes, setSleepTimerMinutes] = useState<number | null>(null);
+    const sleepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    // Lyric selection & card sharing
+    const [lyricSelectMode, setLyricSelectMode] = useState(false);
+    const [selectedLyricIndices, setSelectedLyricIndices] = useState<number[]>([]);
+    const [showLyricCardModal, setShowLyricCardModal] = useState(false);
+
     useEffect(() => {
         const handleBgChange = () => setBgCfg(loadMusicBg());
         window.addEventListener(MUSIC_BG_EVENT, handleBgChange);
         return () => window.removeEventListener(MUSIC_BG_EVENT, handleBgChange);
     }, []);
 
-    // kv cache hydrates asynchronously from IndexedDB — the initial read above
-    // may run before it's ready, silently dropping the saved vinyl preference
-    // and custom background. Re-read a few times until hydration has settled.
     useEffect(() => {
         const timers = [300, 1200, 3000].map(ms => setTimeout(() => {
             const stored = kvGet("music-player-style");
@@ -94,13 +90,14 @@ export default function MusicPlayer() {
         }, ms));
         return () => timers.forEach(clearTimeout);
     }, []);
+
     const [musicToast, setMusicToast] = useState<string | null>(null);
     const [pendingPlayTrackId, setPendingPlayTrackId] = useState<string | null>(null);
     const musicToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const musicLoadingFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const currentTime = isDragging ? dragTime : player.currentTime;
-    const progress = player.duration > 0 ? currentTime / player.duration : 0;
+    const progress = player.duration > 0 ? Math.max(0, Math.min(1, currentTime / player.duration)) : 0;
 
     const formatTime = (s: number) => {
         if (!s || !isFinite(s)) return "0:00";
@@ -154,7 +151,28 @@ export default function MusicPlayer() {
     useEffect(() => () => {
         if (musicToastTimerRef.current) clearTimeout(musicToastTimerRef.current);
         if (musicLoadingFallbackRef.current) clearTimeout(musicLoadingFallbackRef.current);
+        if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
     }, []);
+
+    // ── Sleep timer ──
+    const setSleepTimer = useCallback((minutes: number | null) => {
+        if (sleepTimerRef.current) {
+            clearTimeout(sleepTimerRef.current);
+            sleepTimerRef.current = null;
+        }
+        setSleepTimerMinutes(minutes);
+        setShowSleepTimerModal(false);
+        if (minutes === null) {
+            showMusicToast("已关闭睡眠定时");
+            return;
+        }
+        sleepTimerRef.current = setTimeout(() => {
+            player.pause();
+            setSleepTimerMinutes(null);
+            sleepTimerRef.current = null;
+        }, minutes * 60 * 1000);
+        showMusicToast(`将在 ${minutes} 分钟后暂停播放`);
+    }, [player, showMusicToast]);
 
     // ── Ambient palette from cover art ──
     const coverUrl = player.currentTrack?.coverUrl;
@@ -164,7 +182,7 @@ export default function MusicPlayer() {
         return () => { cancelled = true; };
     }, [coverUrl]);
 
-    // ── Comment count for current track ──
+    // ── Comment count & reset per track ──
     const isNeteaseTrack = player.currentTrack?.id?.startsWith("netease_") ?? false;
     const neteaseId = isNeteaseTrack ? parseInt(player.currentTrack!.id.replace("netease_", ""), 10) : 0;
 
@@ -172,6 +190,8 @@ export default function MusicPlayer() {
         setCommentTotal(0);
         setShowComments(false);
         setArtistView(null);
+        setLyricSelectMode(false);
+        setSelectedLyricIndices([]);
         if (!neteaseId || !isNeteaseConfigured()) return;
         let cancelled = false;
         getSongCommentPage(neteaseId, 0, 1).then(page => {
@@ -212,14 +232,16 @@ export default function MusicPlayer() {
     const cyclePlayMode = useCallback(() => {
         const modes: PlayMode[] = ["sequence", "shuffle", "repeat-one"];
         const idx = modes.indexOf(player.playMode);
-        player.setPlayMode(modes[(idx + 1) % modes.length]);
-    }, [player]);
+        const nextMode = modes[(idx + 1) % modes.length];
+        player.setPlayMode(nextMode);
+        showMusicToast(`播放模式：${PLAY_MODE_ICONS[nextMode].label}`, 1500);
+    }, [player, showMusicToast]);
 
     const togglePlayerStyle = useCallback(() => {
         setPlayerStyle(prev => {
             const next: PlayerStyle = prev === "modern" ? "vinyl" : "modern";
             try { kvSet("music-player-style", next); } catch { /* ignore */ }
-            showMusicToast(next === "vinyl" ? "已切换为黑胶唱片样式" : "已切换为现代封面样式");
+            showMusicToast(next === "vinyl" ? "已切换为黑胶唱片样式" : "已切换为 Apple Music 封面样式");
             return next;
         });
     }, [showMusicToast]);
@@ -261,18 +283,29 @@ export default function MusicPlayer() {
         setActiveLyricIdx(idx);
     }, [player.currentTime]);
 
-    // Auto-scroll lyrics
+    // Auto-scroll lyrics when not selecting
     useEffect(() => {
-        if (view !== "lyrics" || activeLyricIdx < 0 || !lyricsContainerRef.current) return;
+        if (view !== "lyrics" || lyricSelectMode || activeLyricIdx < 0 || !lyricsContainerRef.current) return;
         const el = lyricsContainerRef.current.children[activeLyricIdx] as HTMLElement;
         if (el) scrollElementWithinContainer(lyricsContainerRef.current, el, { behavior: "smooth", block: "center" });
-    }, [activeLyricIdx, view]);
+    }, [activeLyricIdx, view, lyricSelectMode]);
 
     const handleLyricClick = useCallback((idx: number, e: React.MouseEvent) => {
         e.stopPropagation();
+        if (lyricSelectMode) {
+            setSelectedLyricIndices(prev => {
+                if (prev.includes(idx)) return prev.filter(i => i !== idx);
+                if (prev.length >= 6) {
+                    showMusicToast("最多选择 6 句歌词");
+                    return prev;
+                }
+                return [...prev, idx].sort((a, b) => a - b);
+            });
+            return;
+        }
         const line = parsedLyrics.current[idx];
         if (line) player.seek(line.time);
-    }, [player]);
+    }, [lyricSelectMode, player, showMusicToast]);
 
     const [liked, setLiked] = useState(false);
     const [showPlaylistPicker, setShowPlaylistPicker] = useState(false);
@@ -280,12 +313,10 @@ export default function MusicPlayer() {
     const [loadingPlaylists, setLoadingPlaylists] = useState(false);
     const [addResult, setAddResult] = useState<{ ok: boolean; message: string } | null>(null);
 
-    // Sync liked state with current track
     useEffect(() => {
         setLiked(player.currentTrack?.liked ?? false);
     }, [player.currentTrack?.id, player.currentTrack?.liked]);
 
-    // Clear add result after 2s
     useEffect(() => {
         if (!addResult) return;
         const t = setTimeout(() => setAddResult(null), 2000);
@@ -297,14 +328,14 @@ export default function MusicPlayer() {
         const newLiked = !liked;
         setLiked(newLiked);
         if (newLiked) {
-            // For Netease tracks, open playlist picker to add to a playlist
             if (isNeteaseTrack && isNeteaseConfigured()) {
                 setShowPlaylistPicker(true);
                 setLoadingPlaylists(true);
                 getUserPlaylists().then(p => { setPlaylists(p); setLoadingPlaylists(false); });
+            } else {
+                showMusicToast("已添加到喜爱歌曲");
             }
         } else {
-            // Unlike — remove from Netease playlist if previously added
             if (isNeteaseTrack && neteaseId) {
                 const pid = getTrackPlaylistId(neteaseId);
                 if (pid) {
@@ -314,7 +345,18 @@ export default function MusicPlayer() {
                 }
             }
         }
-    }, [liked, player.currentTrack, isNeteaseTrack, neteaseId]);
+    }, [liked, player.currentTrack, isNeteaseTrack, neteaseId, showMusicToast]);
+
+    const openPlaylistPicker = useCallback(() => {
+        setShowMoreMenu(false);
+        if (!isNeteaseTrack || !isNeteaseConfigured()) {
+            showMusicToast("本地歌曲暂不支持云端歌单收藏");
+            return;
+        }
+        setShowPlaylistPicker(true);
+        setLoadingPlaylists(true);
+        getUserPlaylists().then(p => { setPlaylists(p); setLoadingPlaylists(false); });
+    }, [isNeteaseTrack, showMusicToast]);
 
     const handleAddToPlaylist = useCallback(async (playlist: NeteasePlaylist) => {
         if (!neteaseId) return;
@@ -326,18 +368,28 @@ export default function MusicPlayer() {
         setShowPlaylistPicker(false);
     }, [neteaseId]);
 
-    const openShareViaChat = useCallback(() => {
+    const openShareViaChat = useCallback((customTitle?: string) => {
         if (!player.currentTrack) return;
+        setShowMoreMenu(false);
+        setShowLyricCardModal(false);
         window.dispatchEvent(new CustomEvent("open-mini-chat", {
-            detail: { share: { type: "music", title: player.currentTrack.title, artist: player.currentTrack.artist } },
+            detail: {
+                share: {
+                    type: "music",
+                    title: customTitle || player.currentTrack.title,
+                    artist: player.currentTrack.artist,
+                },
+            },
         }));
     }, [player.currentTrack]);
 
     const openMiniChat = useCallback(() => {
+        setShowMoreMenu(false);
         window.dispatchEvent(new CustomEvent("open-mini-chat"));
     }, []);
 
     const openArtistPage = useCallback(async () => {
+        setShowMoreMenu(false);
         if (!player.currentTrack) return;
         if (!isNeteaseTrack || !isNeteaseConfigured()) {
             showMusicToast("本地歌曲暂无歌手主页");
@@ -352,8 +404,18 @@ export default function MusicPlayer() {
         setArtistView(first);
     }, [player.currentTrack, isNeteaseTrack, neteaseId, showMusicToast]);
 
+    const enterLyricShareMode = useCallback(() => {
+        setShowMoreMenu(false);
+        if (parsedLyrics.current.length === 0) {
+            showMusicToast("当前歌曲暂无歌词");
+            return;
+        }
+        setView("lyrics");
+        setLyricSelectMode(true);
+        setSelectedLyricIndices(activeLyricIdx >= 0 ? [activeLyricIdx] : [0]);
+    }, [activeLyricIdx, showMusicToast]);
+
     const track = player.currentTrack;
-    const waveBars = useMemo(() => waveHeights(track?.id || "lumen"), [track?.id]);
 
     const getAdjacentTrack = (direction: "prev" | "next") => {
         if (player.queue.length === 0 || !player.currentTrack) return null;
@@ -404,11 +466,17 @@ export default function MusicPlayer() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [handleSwitchToTrack, player]);
 
+    const selectedLyricsText = useMemo(() => {
+        return selectedLyricIndices
+            .map(i => parsedLyrics.current[i]?.text)
+            .filter(Boolean)
+            .join("\n");
+    }, [selectedLyricIndices]);
+
     if (!track) return null;
 
     const hasLyrics = parsedLyrics.current.length > 0;
     const modeInfo = PLAY_MODE_ICONS[player.playMode];
-    const activeLyricText = activeLyricIdx >= 0 ? parsedLyrics.current[activeLyricIdx]?.text : "";
     const customBg = playerBgStyle(bgCfg);
     const ambientVars = {
         "--mp-c1": palette[0],
@@ -418,7 +486,7 @@ export default function MusicPlayer() {
     } as React.CSSProperties;
 
     return (
-        <div className="music-player mp-lumen" style={ambientVars}>
+        <div className="music-player mp-lumen mp-apple" style={ambientVars}>
             {musicToast && (
                 <div className="music-toast-overlay">
                     <div className="music-toast-chip">
@@ -432,7 +500,7 @@ export default function MusicPlayer() {
                 </div>
             )}
 
-            {/* Ambient flowing background tinted by cover colors (hidden on custom bg) */}
+            {/* Ambient flowing background tinted by cover colors */}
             <div className="mp-ambient" aria-hidden="true">
                 {!customBg && (
                     <>
@@ -447,50 +515,80 @@ export default function MusicPlayer() {
 
             {/* Header */}
             <div className="mp-top">
-                <button className="music-player-close" onClick={player.closeFullPlayer}>
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                        <path d="M15 19 8 12l7-7" />
+                <button className="music-player-close mp-jelly-btn" onClick={player.closeFullPlayer} title="收起">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6 9l6 6 6-6" />
                     </svg>
                 </button>
-                <div className="mp-titles">
-                    <div className="mp-song" {...(view === "lyrics" ? { "data-glow": "" } : {})}>{track.title}</div>
-                    <button className="mp-artist" onClick={openArtistPage}>
-                        {track.artist || "未知歌手"}
-                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m9 5 7 7-7 7" /></svg>
-                    </button>
-                </div>
+
+                {view === "lyrics" ? (
+                    <div className="mp-am-lyrics-head">
+                        <div className="mp-am-lyrics-thumb">
+                            {track.coverUrl ? <img src={track.coverUrl} alt="" /> : (
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                                    <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
+                                </svg>
+                            )}
+                        </div>
+                        <div className="mp-am-lyrics-meta">
+                            <div className="mp-am-lyrics-title">{track.title}</div>
+                            <button className="mp-am-lyrics-artist" onClick={openArtistPage}>
+                                {track.artist || "未知歌手"}
+                            </button>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="mp-am-grabber" onClick={player.closeFullPlayer} aria-hidden="true" />
+                )}
+
                 <div className="mp-top-actions">
-                    <button className="music-player-ctrl-btn mp-top-btn" onClick={togglePlayerStyle} title={playerStyle === "vinyl" ? "切换现代样式" : "切换黑胶样式"}>
-                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                            <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none" />
-                        </svg>
-                    </button>
-                    <button className="music-player-ctrl-btn mp-top-btn" onClick={openMiniChat} title="聊天小窗">
-                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                    <button className="music-player-ctrl-btn mp-top-btn mp-jelly-btn" onClick={openMiniChat} title="聊天小窗 / 一起听">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
                             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                         </svg>
                     </button>
-                    <button className="music-player-ctrl-btn mp-top-btn" onClick={openShareViaChat} title="分享到聊天">
-                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                            <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
-                            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                        </svg>
-                    </button>
+                    {view === "lyrics" && (
+                        <button
+                            className={`music-player-ctrl-btn mp-top-btn mp-jelly-btn ${lyricSelectMode ? "is-active" : ""}`}
+                            onClick={() => {
+                                if (lyricSelectMode) {
+                                    setLyricSelectMode(false);
+                                    setSelectedLyricIndices([]);
+                                } else {
+                                    enterLyricShareMode();
+                                }
+                            }}
+                            title={lyricSelectMode ? "退出选择" : "分享歌词"}
+                        >
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                                <polyline points="16 6 12 2 8 6" />
+                                <line x1="12" y1="2" x2="12" y2="15" />
+                            </svg>
+                        </button>
+                    )}
                 </div>
             </div>
 
-            {/* Body — cover / vinyl / glow lyrics */}
+            {/* Body — cover / vinyl / Apple Music glow lyrics */}
             <div className="mp-body">
                 {view === "lyrics" ? (
-                    <div className="mp-lyrics-wrap" onClick={() => setView("cover")}>
+                    <div className="mp-lyrics-wrap" onClick={() => { if (!lyricSelectMode) setView("cover"); }}>
+                        {lyricSelectMode && (
+                            <div className="mp-am-lyric-select-bar" onClick={e => e.stopPropagation()}>
+                                <span>{selectedLyricIndices.length > 0 ? `已选 ${selectedLyricIndices.length} 句` : "轻点选择歌词来分享"}</span>
+                                <button onClick={() => { setLyricSelectMode(false); setSelectedLyricIndices([]); }}>取消</button>
+                            </div>
+                        )}
                         {hasLyrics ? (
-                            <div className="mp-lyrics" ref={lyricsContainerRef}>
+                            <div className={`mp-lyrics ${lyricSelectMode ? "is-selecting" : ""}`} ref={lyricsContainerRef}>
                                 {parsedLyrics.current.map((line, i) => {
                                     const dist = Math.abs(i - activeLyricIdx);
+                                    const isSelected = selectedLyricIndices.includes(i);
                                     return (
                                         <div
                                             key={i}
-                                            className="mp-lyric-line"
+                                            className={`mp-lyric-line ${isSelected ? "is-selected" : ""}`}
                                             {...(i === activeLyricIdx ? { "data-active": "" } : dist === 1 ? { "data-near": "" } : {})}
                                             onClick={(e) => handleLyricClick(i, e)}
                                         >
@@ -502,6 +600,16 @@ export default function MusicPlayer() {
                         ) : (
                             <div className="mp-lyrics mp-lyrics-empty">
                                 <div className="mp-lyric-line" data-active="">暂无歌词</div>
+                            </div>
+                        )}
+                        {lyricSelectMode && selectedLyricIndices.length > 0 && (
+                            <div className="mp-am-lyric-share-dock" onClick={e => e.stopPropagation()}>
+                                <button className="mp-am-lyric-share-btn mp-jelly-btn" onClick={() => setShowLyricCardModal(true)}>
+                                    保存/预览歌词卡片
+                                </button>
+                                <button className="mp-am-lyric-share-btn is-primary mp-jelly-btn" onClick={() => openShareViaChat(`${track.title} — 「${selectedLyricsText.replace(/\n/g, " / ")}」`)}>
+                                    分享到聊天
+                                </button>
                             </div>
                         )}
                     </div>
@@ -533,130 +641,316 @@ export default function MusicPlayer() {
                         </div>
                     </div>
                 ) : (
-                    <div className="mp-cover-area" onClick={() => setView("lyrics")}>
+                    <div className="mp-cover-area" onClick={() => { if (hasLyrics) setView("lyrics"); }}>
                         <div className="mp-cover" {...(player.isPlaying ? {} : { "data-paused": "" })}>
                             {track.coverUrl ? (
                                 <img src={track.coverUrl} alt="" />
                             ) : (
                                 <div className="mp-cover-placeholder">
-                                    <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
+                                    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.1">
                                         <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
                                     </svg>
                                 </div>
                             )}
                         </div>
-                        <div className="mp-lyric-peek">
-                            {activeLyricText ? (
-                                <>「{activeLyricText}」<span>点击查看歌词</span></>
-                            ) : hasLyrics ? (
-                                <span>点击查看歌词</span>
-                            ) : null}
-                        </div>
                     </div>
                 )}
             </div>
 
-            {/* Waveform progress */}
-            <div className="mp-progress-area">
+            {/* Apple Music Song Info Row (in Cover view) */}
+            {view === "cover" && (
+                <div className="mp-am-info-row">
+                    <div className="mp-am-info-text">
+                        <div className="mp-am-title">{track.title}</div>
+                        <button className="mp-am-artist" onClick={openArtistPage}>
+                            <span>{track.artist || "未知歌手"}</span>
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="m9 5 7 7-7 7" /></svg>
+                        </button>
+                    </div>
+                    <div className="mp-am-info-actions">
+                        <button
+                            className={`mp-am-circle-btn mp-jelly-btn ${liked ? "is-liked" : ""}`}
+                            onClick={handleLike}
+                            title={liked ? "已喜爱" : "喜爱"}
+                        >
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill={liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round">
+                                <path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z" />
+                            </svg>
+                        </button>
+                        <button
+                            className="mp-am-circle-btn mp-jelly-btn"
+                            onClick={() => setShowMoreMenu(true)}
+                            title="更多选项"
+                        >
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                                <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Apple Music Sleek Progress Bar + Lossless Pill */}
+            <div className="mp-progress-area mp-am-progress-area">
                 <div
                     ref={progressRef}
-                    className="mp-wave"
+                    className={`mp-am-track ${isDragging ? "is-dragging" : ""}`}
                     onPointerDown={handleProgressDown}
                     onPointerMove={handleProgressMove}
                     onPointerUp={handleProgressUp}
                     onPointerCancel={handleProgressUp}
                 >
-                    {waveBars.map((h, i) => {
-                        const lit = (i + 0.5) / WAVE_BAR_COUNT <= progress;
-                        const head = Math.abs((i + 0.5) / WAVE_BAR_COUNT - progress) < 0.5 / WAVE_BAR_COUNT;
-                        return <i key={i} style={{ height: `${h}px` }} {...(head ? { "data-head": "" } : lit ? { "data-lit": "" } : {})} />;
-                    })}
+                    <div className="mp-am-track-bg" />
+                    <div className="mp-am-track-fill" style={{ width: `${progress * 100}%` }} />
                 </div>
-                <div className="mp-times">
+                <div className="mp-times mp-am-times">
                     <span>{formatTime(currentTime)}</span>
-                    <span>{formatTime(player.duration)}</span>
+                    <button
+                        type="button"
+                        className="mp-am-lossless-badge mp-jelly-btn"
+                        onClick={() => setShowLosslessModal(true)}
+                        title="音频质量"
+                    >
+                        <svg width="13" height="9" viewBox="0 0 24 16" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+                            <path d="M2 8c2-5 4-5 6 0s4 5 6 0 4-5 6 0" />
+                        </svg>
+                        <span>无损</span>
+                    </button>
+                    <span>-{formatTime(Math.max(0, player.duration - currentTime))}</span>
                 </div>
             </div>
 
-            {/* Controls */}
-            <div className="mp-controls">
-                <button className="music-player-ctrl-btn mp-ctrl-side" onClick={cyclePlayMode} title={modeInfo.label}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: modeInfo.svg }} />
-                </button>
-                <button className="music-player-ctrl-btn mp-ctrl" onClick={handlePrev}>
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+            {/* Playback Controls */}
+            <div className="mp-controls mp-am-controls">
+                <button className="music-player-ctrl-btn mp-ctrl mp-jelly-btn" onClick={handlePrev} title="上一首">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
                     </svg>
                 </button>
-                <button className="music-player-ctrl-btn mp-ctrl-play" onClick={player.togglePlay}>
+                <button className="music-player-ctrl-btn mp-ctrl-play mp-jelly-btn" onClick={player.togglePlay} title={player.isPlaying ? "暂停" : "播放"}>
                     {player.isPlaying ? (
-                        <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M6 4h4v16H6zm8 0h4v16h-4z" />
+                        <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor">
+                            <rect x="6" y="4" width="4.2" height="16" rx="1.4" />
+                            <rect x="13.8" y="4" width="4.2" height="16" rx="1.4" />
                         </svg>
                     ) : (
-                        <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M8 5v14l11-7z" />
+                        <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5.2v13.6a1 1 0 0 0 1.52.85l10.6-6.8a1 1 0 0 0 0-1.7L9.52 4.35A1 1 0 0 0 8 5.2z" />
                         </svg>
                     )}
                 </button>
-                <button className="music-player-ctrl-btn mp-ctrl" onClick={handleNext}>
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                <button className="music-player-ctrl-btn mp-ctrl mp-jelly-btn" onClick={handleNext} title="下一首">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M6 18l8.5-6L6 6v12zm8.5 0h2V6h-2v12z" />
                     </svg>
                 </button>
+            </div>
+
+            {/* Volume Slider */}
+            <div className="mp-am-volume-row">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" opacity="0.65">
+                    <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                </svg>
+                <input
+                    type="range"
+                    className="mp-am-volume-slider"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={player.volume}
+                    onChange={(e) => player.setVolume(parseFloat(e.target.value))}
+                    aria-label="音量"
+                />
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" opacity="0.75">
+                    <path d="M11 5L6 9H2v6h4l5 4V5zm4.54 3.46a5 5 0 0 1 0 7.07l-1.41-1.41a3 3 0 0 0 0-4.24l1.41-1.42zm2.83-2.83a9 9 0 0 1 0 12.73l-1.41-1.41a7 7 0 0 0 0-9.9l1.41-1.42z" />
+                </svg>
+            </div>
+
+            {/* Bottom 3-button dock: Lyrics / PlayMode / Queue */}
+            <div className="mp-am-bottom-bar">
                 <button
-                    className="music-player-ctrl-btn mp-ctrl-side"
+                    className={`mp-am-bottom-btn mp-jelly-btn ${view === "lyrics" ? "is-active" : ""}`}
+                    onClick={() => {
+                        if (view === "lyrics") {
+                            setView("cover");
+                            setLyricSelectMode(false);
+                        } else {
+                            setView("lyrics");
+                        }
+                    }}
+                    title="歌词"
+                >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 12a8.5 8.5 0 0 1-12.4 7.6L4 21l1.5-4.3A8.5 8.5 0 1 1 21 12z" />
+                        <path d="M9 10h6M9 13.5h4" />
+                    </svg>
+                </button>
+                <button
+                    className="mp-am-bottom-btn mp-jelly-btn"
+                    onClick={cyclePlayMode}
+                    title={modeInfo.label}
+                >
+                    <svg width="20" height="20" viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: modeInfo.svg }} />
+                </button>
+                <button
+                    className="mp-am-bottom-btn mp-jelly-btn"
                     onClick={() => setShowQueue(true)}
                     disabled={player.queue.length === 0}
-                    title="播放列表"
+                    title="待播清单"
                 >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
                         <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
                     </svg>
                 </button>
             </div>
 
-            {/* Social row: like / comments / share */}
-            <div className="mp-social">
-                <button className="mp-social-btn" {...(liked ? { "data-liked": "" } : {})} onClick={handleLike}>
-                    {liked ? (
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                    ) : (
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                    )}
-                    <span>喜欢</span>
-                </button>
-                <button
-                    className="mp-social-btn"
-                    onClick={() => {
-                        if (!isNeteaseTrack) { showMusicToast("本地歌曲暂无评论区"); return; }
-                        setShowComments(true);
-                    }}
-                >
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                        <path d="M21 12a8.5 8.5 0 0 1-12.4 7.6L4 21l1.5-4.3A8.5 8.5 0 1 1 21 12z" />
-                    </svg>
-                    <span>{commentTotal > 0 ? formatCount(commentTotal) : "评论"}</span>
-                </button>
-                <button className="mp-social-btn" onClick={openShareViaChat}>
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                        <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
-                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                    </svg>
-                    <span>分享</span>
-                </button>
-            </div>
+            {/* Liquid Glass ··· More Menu */}
+            {showMoreMenu && (
+                <div className="mp-am-menu-overlay" onClick={() => setShowMoreMenu(false)}>
+                    <div className="mp-am-menu" onClick={e => e.stopPropagation()}>
+                        <div className="mp-am-menu-quick">
+                            <button className="mp-am-menu-quick-btn mp-jelly-btn" onClick={openPlaylistPicker}>
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                                <span>添加</span>
+                            </button>
+                            <button className={`mp-am-menu-quick-btn mp-jelly-btn ${liked ? "is-liked" : ""}`} onClick={() => { setShowMoreMenu(false); void handleLike(); }}>
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill={liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z" /></svg>
+                                <span>{liked ? "已喜爱" : "喜爱"}</span>
+                            </button>
+                            <button className="mp-am-menu-quick-btn mp-jelly-btn" onClick={() => openShareViaChat()}>
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" />
+                                </svg>
+                                <span>分享</span>
+                            </button>
+                        </div>
+
+                        <div className="mp-am-menu-list">
+                            <button className="mp-am-menu-item" onClick={openPlaylistPicker}>
+                                <span>添加到播放列表...</span>
+                            </button>
+                            <button className="mp-am-menu-item" onClick={enterLyricShareMode}>
+                                <span>分享歌词...</span>
+                            </button>
+                            <button className="mp-am-menu-item" onClick={() => { setShowMoreMenu(false); setShowCreditsModal(true); }}>
+                                <span>查看制作人员</span>
+                            </button>
+                            <button className="mp-am-menu-item" onClick={openArtistPage}>
+                                <span>前往艺人：{track.artist || "未知歌手"}</span>
+                            </button>
+                            <button className="mp-am-menu-item" onClick={() => {
+                                setShowMoreMenu(false);
+                                if (!isNeteaseTrack) { showMusicToast("本地歌曲暂无评论区"); return; }
+                                setShowComments(true);
+                            }}>
+                                <span>歌曲评论{commentTotal > 0 ? ` (${formatCount(commentTotal)})` : ""}</span>
+                            </button>
+                            <button className="mp-am-menu-item" onClick={() => { setShowMoreMenu(false); setShowSleepTimerModal(true); }}>
+                                <span>睡眠定时{sleepTimerMinutes ? ` (${sleepTimerMinutes}分钟)` : ""}</span>
+                            </button>
+                            <button className="mp-am-menu-item" onClick={() => { setShowMoreMenu(false); togglePlayerStyle(); }}>
+                                <span>{playerStyle === "vinyl" ? "切回 Apple Music 封面" : "切换黑胶唱片样式"}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Lossless Quality Modal */}
+            {showLosslessModal && (
+                <div className="mp-am-dialog-overlay" onClick={() => setShowLosslessModal(false)}>
+                    <div className="mp-am-lossless-dialog" onClick={e => e.stopPropagation()}>
+                        <div className="mp-am-lossless-wave">
+                            <svg width="46" height="30" viewBox="0 0 46 30" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
+                                <path d="M3 15c4-11 8-11 12 0s8 11 12 0 8-11 12 0" />
+                                <path d="M7 15c4-7 7-7 11 0s7 7 11 0 7-7 11 0" opacity="0.5" />
+                            </svg>
+                        </div>
+                        <div className="mp-am-lossless-title">无损</div>
+                        <div className="mp-am-lossless-sub">24 位/44.1 kHz ALAC</div>
+                        <div className="mp-am-lossless-actions">
+                            <button className="mp-am-dialog-btn mp-jelly-btn" onClick={() => setShowLosslessModal(false)}>好</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Credits Modal */}
+            {showCreditsModal && (
+                <div className="mp-am-dialog-overlay" onClick={() => setShowCreditsModal(false)}>
+                    <div className="mp-am-sheet-dialog" onClick={e => e.stopPropagation()}>
+                        <div className="mp-am-sheet-header">
+                            <span>制作人员与歌曲信息</span>
+                            <button onClick={() => setShowCreditsModal(false)}>完成</button>
+                        </div>
+                        <div className="mp-am-credits-list">
+                            <div><b>曲目</b><span>{track.title}</span></div>
+                            <div><b>表演者</b><span>{track.artist || "未知歌手"}</span></div>
+                            <div><b>时长</b><span>{formatTime(player.duration || track.duration)}</span></div>
+                            <div><b>音频格式</b><span>无损 · 24 位/44.1 kHz</span></div>
+                            <div><b>来源</b><span>{isNeteaseTrack ? "云端曲库" : "本地音乐库"}</span></div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Sleep Timer Modal */}
+            {showSleepTimerModal && (
+                <div className="mp-am-dialog-overlay" onClick={() => setShowSleepTimerModal(false)}>
+                    <div className="mp-am-sheet-dialog" onClick={e => e.stopPropagation()}>
+                        <div className="mp-am-sheet-header">
+                            <span>睡眠定时</span>
+                            <button onClick={() => setShowSleepTimerModal(false)}>关闭</button>
+                        </div>
+                        <div className="mp-am-timer-options">
+                            {[15, 30, 45, 60].map(m => (
+                                <button key={m} className={sleepTimerMinutes === m ? "is-active" : ""} onClick={() => setSleepTimer(m)}>
+                                    {m} 分钟后暂停
+                                </button>
+                            ))}
+                            {sleepTimerMinutes !== null && (
+                                <button className="is-danger" onClick={() => setSleepTimer(null)}>关闭定时</button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Lyric Card Preview Modal */}
+            {showLyricCardModal && (
+                <div className="mp-am-dialog-overlay" onClick={() => setShowLyricCardModal(false)}>
+                    <div className="mp-am-lyric-card-dialog" onClick={e => e.stopPropagation()}>
+                        <div className="mp-am-lyric-card" style={ambientVars}>
+                            <div className="mp-am-lyric-card-head">
+                                {track.coverUrl && <img src={track.coverUrl} alt="" />}
+                                <div>
+                                    <b>{track.title}</b>
+                                    <span>{track.artist || "未知歌手"}</span>
+                                </div>
+                            </div>
+                            <div className="mp-am-lyric-card-body">
+                                {selectedLyricsText}
+                            </div>
+                            <div className="mp-am-lyric-card-foot">Apple Music · 歌词分享</div>
+                        </div>
+                        <div className="mp-am-lyric-card-actions">
+                            <button className="mp-am-dialog-btn mp-jelly-btn" onClick={() => {
+                                void navigator.clipboard?.writeText(`「${selectedLyricsText}」\n—— ${track.title} · ${track.artist}`).catch(() => undefined);
+                                showMusicToast("歌词已复制到剪贴板");
+                                setShowLyricCardModal(false);
+                            }}>复制文本</button>
+                            <button className="mp-am-dialog-btn is-primary mp-jelly-btn" onClick={() => openShareViaChat(`${track.title} — 「${selectedLyricsText.replace(/\n/g, " / ")}」`)}>分享到聊天</button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Queue drawer */}
             {showQueue && (
                 <div className="music-queue-overlay" onClick={() => setShowQueue(false)}>
                     <div className="music-queue-drawer" onClick={e => e.stopPropagation()}>
                         <div className="music-queue-header">
-                            <span>播放列表</span>
+                            <span>待播清单</span>
                             <span className="music-queue-count">{player.queue.length}首</span>
                             <button className="music-playlist-picker-close" onClick={() => setShowQueue(false)}>
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
@@ -703,7 +997,7 @@ export default function MusicPlayer() {
                 <div className="music-playlist-picker-overlay" onClick={() => setShowPlaylistPicker(false)}>
                     <div className="music-playlist-picker" onClick={e => e.stopPropagation()}>
                         <div className="music-playlist-picker-header">
-                            <span>收藏到歌单</span>
+                            <span>添加到播放列表</span>
                             <button className="music-playlist-picker-close" onClick={() => setShowPlaylistPicker(false)}>
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                             </button>
@@ -753,7 +1047,6 @@ export default function MusicPlayer() {
                     {addResult.ok ? "✓ " : "✗ "}{addResult.message}
                 </div>
             )}
-
         </div>
     );
 }

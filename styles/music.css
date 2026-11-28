@@ -4986,3 +4986,930 @@
     font-size: calc(9px*var(--app-text-scale,1));
     color: color-mix(in srgb, var(--c-music-text) 55%, transparent);
 }
+
+/* ═══════════════════════════════════════════════════════
+   Apple Music — Auto Light/Dark + Liquid Glass Dock + Jelly Bounce
+   ═══════════════════════════════════════════════════════ */
+
+/* Auto Light Mode (default when system prefers light) */
+@media (prefers-color-scheme: light) {
+    .music-app {
+        --c-music-bg: #f9f9fb;
+        --c-music-bg-mint: rgba(250, 36, 60, 0.06);
+        --c-music-bg-cream: rgba(255, 120, 140, 0.05);
+        --c-music-bg-lime: rgba(180, 195, 220, 0.08);
+        --c-music-bg-mint-dim: rgba(250, 36, 60, 0.03);
+        --c-music-bg-center: rgba(255, 255, 255, 0.94);
+        --c-music-surface: rgba(255, 255, 255, 0.78);
+        --c-music-surface-solid: rgba(0, 0, 0, 0.07);
+        --c-music-panel: rgba(255, 255, 255, 0.94);
+        --c-music-glass-dim: rgba(0, 0, 0, 0.05);
+        --c-music-text: #1c1c1e;
+        --c-music-accent: #6e6e73;
+        --c-music-accent-dim: rgba(0, 0, 0, 0.08);
+        --c-music-primary: #fa243c;
+        --c-music-primary-dim: rgba(250, 36, 60, 0.12);
+        --c-music-liked: #fa243c;
+        --am-dock-bg: rgba(255, 255, 255, 0.76);
+        --am-dock-border: rgba(255, 255, 255, 0.92);
+        --am-dock-shadow: 0 10px 32px rgba(0, 0, 0, 0.10), 0 2px 8px rgba(0, 0, 0, 0.05);
+        --am-dock-pill: rgba(0, 0, 0, 0.065);
+        --am-card-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+    }
+}
+
+/* Auto Dark Mode */
+@media (prefers-color-scheme: dark) {
+    .music-app {
+        --c-music-bg: #050507;
+        --c-music-bg-mint: rgba(250, 45, 72, 0.09);
+        --c-music-bg-cream: rgba(120, 130, 170, 0.07);
+        --c-music-bg-lime: rgba(60, 65, 85, 0.08);
+        --c-music-bg-mint-dim: rgba(250, 45, 72, 0.04);
+        --c-music-bg-center: rgba(14, 14, 18, 0.92);
+        --c-music-surface: rgba(34, 34, 40, 0.72);
+        --c-music-surface-solid: rgba(255, 255, 255, 0.12);
+        --c-music-panel: rgba(28, 28, 32, 0.95);
+        --c-music-glass-dim: rgba(255, 255, 255, 0.08);
+        --c-music-text: #f5f5f7;
+        --c-music-accent: #98989f;
+        --c-music-accent-dim: rgba(255, 255, 255, 0.10);
+        --c-music-primary: #fa2d48;
+        --c-music-primary-dim: rgba(250, 45, 72, 0.16);
+        --c-music-liked: #fa2d48;
+        --am-dock-bg: rgba(28, 28, 34, 0.72);
+        --am-dock-border: rgba(255, 255, 255, 0.15);
+        --am-dock-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+        --am-dock-pill: rgba(255, 255, 255, 0.12);
+        --am-card-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+}
+
+/* Jelly / Spring Bounce Animations */
+@keyframes music-dock-jelly {
+    0% { transform: scale(0.86); }
+    48% { transform: scale(1.08, 0.94); }
+    76% { transform: scale(0.97, 1.03); }
+    100% { transform: scale(1); }
+}
+
+.mp-jelly-btn,
+.music-tabbar-item,
+.music-now-bar-btn,
+.music-header-action,
+.music-fab-add,
+.music-playlist-play-all,
+.music-pl-chip,
+.music-song {
+    transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.22s ease, color 0.2s ease, opacity 0.2s ease;
+}
+
+.mp-jelly-btn:active,
+.music-now-bar-btn:active,
+.music-header-action:active,
+.music-fab-add:active,
+.music-playlist-play-all:active,
+.music-pl-chip:active {
+    transform: scale(0.86) !important;
+}
+
+/* Floating Liquid Glass Capsule Dock + Mini Player */
+.music-bottom-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    padding: 0 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-top: none !important;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.music-bottom-dock .music-now-bar {
+    pointer-events: auto;
+    position: relative !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    height: 58px !important;
+    padding: 0 12px !important;
+    border-radius: 20px !important;
+    background: var(--am-dock-bg, rgba(28, 28, 34, 0.74)) !important;
+    backdrop-filter: blur(32px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(32px) saturate(180%) !important;
+    border: 1px solid var(--am-dock-border, rgba(255, 255, 255, 0.16)) !important;
+    box-shadow: var(--am-dock-shadow, 0 12px 32px rgba(0, 0, 0, 0.28)) !important;
+    transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.music-bottom-dock .music-now-bar:active {
+    transform: scale(0.965);
+}
+
+/* Apple Music rounded-square mini cover */
+.music-bottom-dock .music-now-bar-cover {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 10px !important;
+    border: none !important;
+    animation: none !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22) !important;
+}
+
+.music-bottom-dock .music-tabbar {
+    pointer-events: auto;
+    position: relative !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    height: 60px !important;
+    padding: 5px 6px !important;
+    align-items: center !important;
+    border-radius: 999px !important;
+    background: var(--am-dock-bg, rgba(28, 28, 34, 0.74)) !important;
+    backdrop-filter: blur(32px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(32px) saturate(180%) !important;
+    border: 1px solid var(--am-dock-border, rgba(255, 255, 255, 0.16)) !important;
+    box-shadow: var(--am-dock-shadow, 0 12px 32px rgba(0, 0, 0, 0.28)) !important;
+    gap: 2px;
+}
+
+.music-bottom-dock .music-tabbar-item {
+    height: 100%;
+    justify-content: center;
+    border-radius: 999px;
+    padding: 4px 6px !important;
+    color: var(--c-music-accent);
+}
+
+.music-bottom-dock .music-tabbar-item:active {
+    transform: scale(0.86);
+}
+
+.music-bottom-dock .music-tabbar-item[data-active] {
+    background: var(--am-dock-pill, rgba(255, 255, 255, 0.12));
+    color: var(--c-music-primary);
+    animation: music-dock-jelly 0.44s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.music-bottom-dock .music-tabbar-item[data-active] svg {
+    color: var(--c-music-primary);
+    filter: none;
+}
+
+.music-discovery::after,
+.music-list::after {
+    flex: 0 0 160px !important;
+}
+
+/* Apple Music Playlist & Artist Pill Buttons */
+.music-playlist-play-all {
+    background: var(--c-music-primary, #fa243c) !important;
+    color: #ffffff !important;
+    border-radius: 999px !important;
+    padding: 10px 20px !important;
+    font-weight: 600 !important;
+    box-shadow: 0 6px 18px rgba(250, 36, 60, 0.28) !important;
+}
+
+.music-playlist-play-all i {
+    color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.music-pl-shuffle-btn {
+    border-radius: 999px !important;
+    padding: 10px 16px !important;
+    font-weight: 600 !important;
+    color: var(--c-music-primary, #fa243c) !important;
+    background: var(--c-music-primary-dim, rgba(250, 36, 60, 0.12)) !important;
+    border: none !important;
+}
+
+.mart-play-pill {
+    margin-top: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 20px;
+    border-radius: 999px;
+    border: none;
+    background: #fa243c;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(250, 36, 60, 0.35);
+}
+
+/* ═══════════════════════════════════════════════════════
+   Apple Music Full-Screen Player (.mp-apple)
+   ═══════════════════════════════════════════════════════ */
+
+.mp-apple {
+    background-color: #0b0b0e !important;
+    color: #ffffff !important;
+}
+
+.mp-apple .mp-top {
+    margin-top: var(--page-header-safe-top, 48px);
+    padding: 4px 20px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    z-index: 2;
+}
+
+.mp-am-grabber {
+    width: 38px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.34);
+    cursor: pointer;
+}
+
+.mp-am-lyrics-head {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 10px;
+}
+
+.mp-am-lyrics-thumb {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.mp-am-lyrics-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.mp-am-lyrics-meta {
+    min-width: 0;
+    flex: 1;
+}
+
+.mp-am-lyrics-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mp-am-lyrics-artist {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.65);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    display: block;
+}
+
+.mp-apple .mp-cover-area {
+    width: 100%;
+    padding: 8px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mp-apple .mp-cover {
+    width: min(78vw, 310px);
+    height: min(78vw, 310px);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.52);
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.4s ease;
+}
+
+.mp-apple .mp-cover[data-paused] {
+    transform: scale(0.84);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.mp-apple .mp-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Info Row below cover */
+.mp-am-info-row {
+    position: relative;
+    z-index: 2;
+    padding: 6px 28px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.mp-am-info-text {
+    min-width: 0;
+    flex: 1;
+}
+
+.mp-am-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: -0.2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mp-am-artist {
+    margin-top: 2px;
+    background: none;
+    border: none;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.68);
+    cursor: pointer;
+    max-width: 100%;
+}
+
+.mp-am-artist span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mp-am-info-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.mp-am-circle-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: rgba(255, 255, 255, 0.9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.mp-am-circle-btn.is-liked {
+    color: #fa2d48;
+    background: rgba(250, 45, 72, 0.18);
+}
+
+/* Apple Music Progress Bar */
+.mp-am-progress-area {
+    padding: 4px 28px 6px !important;
+    position: relative;
+    z-index: 2;
+}
+
+.mp-am-track {
+    position: relative;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.mp-am-track-bg {
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    transition: height 0.2s ease;
+}
+
+.mp-am-track.is-dragging .mp-am-track-bg,
+.mp-am-track.is-dragging .mp-am-track-fill {
+    height: 8px;
+}
+
+.mp-am-track-fill {
+    position: absolute;
+    left: 0;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.88);
+    pointer-events: none;
+    transition: height 0.2s ease;
+}
+
+.mp-am-times {
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.56);
+    font-variant-numeric: tabular-nums;
+}
+
+.mp-am-lossless-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: none;
+    background: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Playback Controls */
+.mp-am-controls {
+    padding: 10px 36px 8px !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-around !important;
+    position: relative;
+    z-index: 2;
+}
+
+.mp-am-controls .mp-ctrl,
+.mp-am-controls .mp-ctrl-play {
+    background: none !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+}
+
+/* Volume Row */
+.mp-am-volume-row {
+    position: relative;
+    z-index: 2;
+    padding: 4px 28px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.mp-am-volume-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.25);
+    outline: none;
+    cursor: pointer;
+}
+
+.mp-am-volume-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mp-am-volume-slider:active::-webkit-slider-thumb {
+    transform: scale(1.28);
+}
+
+/* Bottom 3-Button Bar */
+.mp-am-bottom-bar {
+    position: relative;
+    z-index: 2;
+    padding: 2px 44px calc(18px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.mp-am-bottom-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.68);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.mp-am-bottom-btn.is-active {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+/* Lyrics View Enhancements */
+.mp-apple .mp-lyrics-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+.mp-apple .mp-lyrics {
+    padding: 36px 28px 90px;
+    text-align: left;
+}
+
+.mp-apple .mp-lyric-line {
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 1.42;
+    margin: 14px 0;
+    color: rgba(255, 255, 255, 0.28);
+    filter: blur(0.4px);
+    transition: color 0.3s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.3s ease, background-color 0.2s ease;
+    padding: 6px 10px;
+    border-radius: 12px;
+}
+
+.mp-apple .mp-lyric-line[data-near] {
+    color: rgba(255, 255, 255, 0.52);
+    filter: none;
+}
+
+.mp-apple .mp-lyric-line[data-active] {
+    color: #ffffff;
+    filter: none;
+    transform: scale(1.03);
+    transform-origin: left center;
+    text-shadow: 0 2px 18px rgba(255, 255, 255, 0.24);
+}
+
+.mp-apple .mp-lyrics.is-selecting .mp-lyric-line {
+    filter: none;
+    color: rgba(255, 255, 255, 0.68);
+}
+
+.mp-apple .mp-lyric-line.is-selected {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+.mp-am-lyric-select-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 28px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.mp-am-lyric-select-bar button {
+    background: rgba(255, 255, 255, 0.16);
+    border: none;
+    border-radius: 999px;
+    color: #fff;
+    padding: 4px 12px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.mp-am-lyric-share-dock {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    bottom: 12px;
+    display: flex;
+    gap: 10px;
+    z-index: 5;
+}
+
+.mp-am-lyric-share-btn {
+    flex: 1;
+    padding: 11px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(28, 28, 34, 0.78);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mp-am-lyric-share-btn.is-primary {
+    background: #fa2d48;
+    border-color: transparent;
+}
+
+/* Liquid Glass ··· Popover Menu */
+.mp-am-menu-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 75;
+    background: rgba(0, 0, 0, 0.32);
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 16px 20px calc(86px + env(safe-area-inset-bottom, 0px));
+}
+
+.mp-am-menu {
+    width: min(268px, calc(100% - 24px));
+    border-radius: 24px;
+    background: rgba(42, 42, 48, 0.76);
+    backdrop-filter: blur(36px) saturate(180%);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+    animation: music-dock-jelly 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mp-am-menu-quick {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 10px 10px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.mp-am-menu-quick-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 6px;
+    border-radius: 14px;
+    border: none;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.mp-am-menu-quick-btn.is-liked {
+    color: #fa2d48;
+}
+
+.mp-am-menu-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.mp-am-menu-item {
+    width: 100%;
+    text-align: left;
+    padding: 13px 16px;
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: transparent;
+    color: #ffffff;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.mp-am-menu-item:last-child {
+    border-bottom: none;
+}
+
+.mp-am-menu-item:active {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+/* Lossless, Credits, Sleep Timer, Lyric Card Dialogs */
+.mp-am-dialog-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 80;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.mp-am-lossless-dialog {
+    width: min(290px, 100%);
+    padding: 26px 20px 20px;
+    border-radius: 26px;
+    background: rgba(48, 48, 54, 0.84);
+    backdrop-filter: blur(36px) saturate(180%);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    text-align: center;
+    color: #fff;
+    animation: music-dock-jelly 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mp-am-lossless-wave {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 10px;
+}
+
+.mp-am-lossless-title {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.mp-am-lossless-sub {
+    margin-top: 4px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.mp-am-lossless-actions {
+    margin-top: 18px;
+    display: flex;
+    justify-content: center;
+}
+
+.mp-am-dialog-btn {
+    min-width: 110px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: none;
+    background: #ffffff;
+    color: #111111;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mp-am-dialog-btn.is-primary {
+    background: #fa2d48;
+    color: #ffffff;
+}
+
+.mp-am-sheet-dialog {
+    width: min(320px, 100%);
+    border-radius: 24px;
+    background: rgba(34, 34, 40, 0.92);
+    backdrop-filter: blur(32px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 18px;
+    color: #fff;
+}
+
+.mp-am-sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 14px;
+}
+
+.mp-am-sheet-header button {
+    background: none;
+    border: none;
+    color: #fa2d48;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mp-am-credits-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 13px;
+}
+
+.mp-am-credits-list div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.mp-am-credits-list b {
+    color: rgba(255, 255, 255, 0.6);
+    font-weight: 500;
+}
+
+.mp-am-credits-list span {
+    text-align: right;
+    color: #fff;
+}
+
+.mp-am-timer-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.mp-am-timer-options button {
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: none;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.mp-am-timer-options button.is-active {
+    background: rgba(250, 45, 72, 0.24);
+    color: #ff6b7f;
+}
+
+.mp-am-timer-options button.is-danger {
+    color: #ff5f6d;
+    text-align: center;
+}
+
+.mp-am-lyric-card-dialog {
+    width: min(320px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.mp-am-lyric-card {
+    border-radius: 22px;
+    padding: 22px;
+    background: linear-gradient(155deg, var(--mp-c1, #2a2438), var(--mp-c2, #181820), #0c0c10);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
+    color: #fff;
+}
+
+.mp-am-lyric-card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.mp-am-lyric-card-head img {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    object-fit: cover;
+}
+
+.mp-am-lyric-card-head b {
+    display: block;
+    font-size: 14px;
+}
+
+.mp-am-lyric-card-head span {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.68);
+}
+
+.mp-am-lyric-card-body {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.45;
+    white-space: pre-wrap;
+}
+
+.mp-am-lyric-card-foot {
+    margin-top: 18px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.52);
+    letter-spacing: 0.4px;
+}
+
+.mp-am-lyric-card-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+}
