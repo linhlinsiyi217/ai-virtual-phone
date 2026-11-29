@@ -399,3 +399,90 @@ export async function processBridgeItem(item: BridgeItem): Promise<BridgeFeedEnt
   appendBridgeFeed(entry);
   return entry;
 }
+
+/* ── 规则试跑 / 文本预览（供统一版「现实桥」App 使用） ──
+   这两个函数只复用本文件既有的 processText / runActions，不改变真实收件链路的行为。 */
+
+function matchesPayloadFilter(filter: string | undefined, payload: string): boolean {
+  const raw = (filter ?? "").trim();
+  if (!raw) return true;
+  const terms = raw.split(/[|,，、]/).map(term => term.trim()).filter(Boolean);
+  if (terms.length === 0) return true;
+  const haystack = String(payload ?? "").toLowerCase();
+  return terms.some(term => haystack.includes(term.toLowerCase()));
+}
+
+/** 只跑「加工」那一步，给规则编辑器实时预览处理结果。 */
+export async function previewBridgeRuleText(rule: BridgeRule, item: BridgeItem): Promise<string> {
+  return processText(rule, item);
+}
+
+export type RuleTestOutcome = {
+  matched: boolean;
+  notes: string[];
+  processed: string;
+  actions: string[];
+  error?: string;
+};
+
+/**
+ * 试跑一条规则：先校验信号名/正文过滤是否匹配，再真的执行「加工 → 动作」。
+ * 触发间隔与延迟只在说明里提示，不真正等待，方便用户反复测试。
+ */
+export async function testRunRule(
+  rule: BridgeRule,
+  sample: { type: string; payload: string },
+): Promise<RuleTestOutcome> {
+  const item: BridgeItem = {
+    id: `test_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    type: sample.type,
+    payload: sample.payload,
+    createdAt: new Date().toISOString(),
+  };
+  const notes: string[] = [];
+
+  if (!rule.schedule) {
+    const wanted = rule.matchType.trim();
+    if (wanted && wanted !== "*" && wanted !== item.type) {
+      return {
+        matched: false,
+        notes: [`信号名对不上：规则等的是「${wanted}」，你试的是「${item.type}」。真的收到「${wanted}」时才会触发。`],
+        processed: "",
+        actions: [],
+      };
+    }
+    if (!matchesPayloadFilter(rule.payloadFilter, item.payload)) {
+      return {
+        matched: false,
+        notes: [`正文过滤没通过：规则要求内容里含「${rule.payloadFilter}」，示例内容里没有。`],
+        processed: "",
+        actions: [],
+      };
+    }
+  } else {
+    notes.push("这是定时规则，不看信号名，到点自己跑。");
+  }
+
+  const cooldown = Math.max(0, Number(rule.cooldownMinutes) || 0);
+  if (cooldown > 0) {
+    notes.push(`真实触发时，${cooldown} 分钟内重复的同一信号只会存档、不再执行；试跑不受这条限制。`);
+  }
+  const delay = Math.max(0, Number(rule.delayMinutes) || 0);
+  if (delay > 0) {
+    notes.push(`真实触发时会先排队 ${delay} 分钟再执行；试跑是立刻跑的。`);
+  }
+
+  try {
+    const text = await processText(rule, item);
+    const actions = await runActions(rule, item, text);
+    return { matched: true, notes, processed: text, actions };
+  } catch (err) {
+    return {
+      matched: true,
+      notes,
+      processed: "",
+      actions: [],
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}

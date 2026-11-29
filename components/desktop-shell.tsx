@@ -22,6 +22,7 @@ import { ChatPluginPageBoundary } from "@/components/chat/chat-plugin-page-bound
 import { ResourceHubApp } from "@/components/resource-hub/resource-hub-app";
 import "@/lib/qa-error-log";
 import { RealityBridgeApp } from "@/components/reality-bridge-app";
+import type { SettingsDeepLinkPage } from "@/components/reality-bridge-app";
 import { REALITY_BRIDGE_APP_EVENT_NAME, REALITY_BRIDGE_DATA_EVENT } from "@/lib/reality-bridge/types";
 import { DiaryApp } from "@/components/diary/diary-app";
 import { XiaohongshuApp } from "@/components/xiaohongshu/xiaohongshu-app";
@@ -4093,7 +4094,19 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
       return <PhoneCalendarApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
     }
     if (activeApp === "realitybridge") {
-      return <RealityBridgeApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
+      return (
+        <RealityBridgeApp
+          onClose={() => setActiveApp(null)}
+          onNotice={setNotice}
+          onOpenSettings={(page: SettingsDeepLinkPage) => {
+            setActiveApp("settings");
+            // 设置 App 挂载后再派发跳页事件，确保监听器已就绪
+            window.setTimeout(() => {
+              window.dispatchEvent(new CustomEvent("settings-navigate", { detail: { page } }));
+            }, 60);
+          }}
+        />
+      );
     }
     if (activeApp === "qa") {
       return (

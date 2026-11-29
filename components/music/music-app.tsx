@@ -373,7 +373,7 @@ export default function MusicApp({ onClose }: Props) {
 
     const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const y = e.currentTarget.scrollTop;
-        setIsScrolled(prev => (y > 48 ? true : y < 16 ? false : prev));
+        setIsScrolled(prev => (y > 24 ? true : y < 8 ? false : prev));
     };
 
     const mainTabs: { id: TabId; label: string }[] = [

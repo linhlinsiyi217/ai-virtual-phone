@@ -6601,3 +6601,62 @@
     pointer-events: none;
     text-shadow: 0 1px 10px rgba(0, 0, 0, 0.08);
 }
+
+/* ═══════════════════════════════════════════════════════
+   v4 Polish: Crystal-Clear Liquid Glass + Pronounced Jelly Stretch
+   ═══════════════════════════════════════════════════════ */
+
+@keyframes music-pill-jelly-stretch-v4 {
+    0%   { transform: scaleX(0.90) scaleY(1.08); }
+    28%  { transform: scaleX(1.48) scaleY(0.78); }
+    58%  { transform: scaleX(0.90) scaleY(1.07); }
+    82%  { transform: scaleX(1.05) scaleY(0.97); }
+    100% { transform: scaleX(1) scaleY(1); }
+}
+
+@media (prefers-color-scheme: light) {
+    .music-app.am-root {
+        --am-lg-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.16) 52%, rgba(255, 255, 255, 0.28) 100%);
+        --am-lg-border: rgba(255, 255, 255, 0.85);
+        --am-lg-shadow:
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+            inset 0 -1px 2px rgba(0, 0, 0, 0.06),
+            0 0 0 0.5px rgba(0, 0, 0, 0.06),
+            0 10px 28px rgba(0, 0, 0, 0.10);
+        --am-lg-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 255, 255, 0.42) 100%);
+        --am-lg-pill-shadow:
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+            inset 0 -1px 1px rgba(0, 0, 0, 0.05),
+            0 3px 12px rgba(0, 0, 0, 0.08);
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    .music-app.am-root {
+        --am-lg-bg: linear-gradient(165deg, rgba(70, 70, 82, 0.34) 0%, rgba(20, 20, 26, 0.24) 52%, rgba(42, 42, 52, 0.32) 100%);
+        --am-lg-border: rgba(255, 255, 255, 0.26);
+        --am-lg-shadow:
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.30),
+            inset 0 -1px 2px rgba(0, 0, 0, 0.40),
+            0 12px 34px rgba(0, 0, 0, 0.48);
+        --am-lg-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.10) 100%);
+    }
+}
+
+.music-app.am-root .am-nav-circle,
+.music-app.am-root .am-nav-pill,
+.music-app.am-root .am-mini-player,
+.music-app.am-root .am-tabbar-capsule,
+.music-app.am-root .am-dock-circle,
+.music-app.am-root .am-dock-inline-player {
+    backdrop-filter: blur(22px) saturate(240%) contrast(1.06) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(240%) contrast(1.06) !important;
+}
+
+.music-app.am-root .music-tabbar-pill {
+    transition: transform 0.52s cubic-bezier(0.28, 1.48, 0.52, 1) !important;
+}
+
+.music-app.am-root .music-tabbar-pill-inner {
+    animation: music-pill-jelly-stretch-v4 0.54s cubic-bezier(0.28, 1.52, 0.52, 1) !important;
+}

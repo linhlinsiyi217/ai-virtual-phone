@@ -2607,3 +2607,799 @@
     box-sizing: border-box;
   }
 }
+
+
+/* ════════════════════════════════════════════════════════════════════
+   Unified Reality Bridge + Perception + Desktop Widget + Wallet Advanced
+   增量补齐：来自 doremy / Tutumaver 的「现实桥（含感知、桌面小组件）」与
+   「钱包高级设置（固定收支与重置按钮白底白字）」缺失样式。
+   所有变量均 scoped 在各自根节点内，不影响聊天美化。
+   ════════════════════════════════════════════════════════════════════ */
+
+
+/* ---- from doremy : styles/reality-bridge.css (平台切换 / 提示 / 跳板) ---- */
+
+/* ── 平台分组导航 ── */
+.rb-platform-switch {
+  display: inline-flex;
+  align-items: center;
+  margin: 6px 0 0;
+  padding: 5px 11px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rb-sub);
+  font-size: 11.5px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--rb-sub) 40%, transparent);
+  text-underline-offset: 3px;
+}
+.rb-platform-switch:active { opacity: 0.6; }
+
+/* 平台不匹配提示：只在看着「不属于自己设备」的那套时出现。
+   必须给出下一步该做什么，光说「不适用于你」等于把用户丢在原地。 */
+.rb-platform-note {
+  margin: 10px 0 2px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: var(--rb-acc-soft);
+  color: var(--rb-acc-text);
+}
+.rb-platform-note b { display: block; font-size: 13px; margin-bottom: 5px; }
+.rb-platform-note p { margin: 0 0 4px; font-size: 12px; line-height: 1.65; color: var(--rb-acc-text); }
+.rb-platform-note-hint { opacity: 0.82; }
+.rb-platform-note-jump {
+  margin-top: 6px;
+  padding: 6px 13px;
+  border: none;
+  border-radius: 999px;
+  background: var(--rb-acc);
+  color: var(--rb-acc-ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rb-platform-note-jump:active { transform: scale(0.95); opacity: 0.85; }
+
+/* 「去设置 →」跳板：凡是需要用户去设置里改开关的地方，都给一个能点的按钮，
+   而不是在文案里写一句路径让他自己翻。文案里的路径念一遍就忘了，
+   能点的按钮省掉他找路的全部成本。 */
+.rb-jump-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 6px 0 2px;
+}
+.rb-link.rb-jump {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: none;
+  background: var(--rb-acc-soft);
+  color: var(--rb-acc-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.16s ease, opacity 0.2s ease;
+}
+.rb-link.rb-jump:active { transform: scale(0.94); opacity: 0.8; }
+
+
+/* ---- from doremy : styles/reality-bridge.css (概览统计 / 图表 / 排行 / 关注 / 状态行) ---- */
+
+/* ── 概览 · 统计 ── */
+.rb-stat-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(135deg, #6d7dff 0%, #8a5cf6 60%, #a24df0 100%);
+  color: #fff;
+  border-radius: 22px;
+  padding: 16px 18px;
+  margin-bottom: 10px;
+  box-shadow: 0 8px 22px rgba(122, 90, 248, 0.3);
+}
+.rb-stat-hero-main b {
+  display: block;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.rb-stat-hero-main i { font-style: normal; font-size: 11.5px; opacity: 0.85; }
+.rb-stat-hero-side { display: flex; flex-direction: column; gap: 4px; text-align: right; }
+.rb-stat-hero-side span { font-size: 11.5px; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.rb-stat-hero-side b { font-size: 14px; font-weight: 800; }
+
+.rb-chart-card { padding: 14px 16px 10px; }
+.rb-chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.rb-chart-head b { font-size: 13.5px; font-weight: 800; }
+.rb-chart-head span { font-size: 10.5px; color: var(--rb-sub); font-variant-numeric: tabular-nums; }
+.rb-chart { display: flex; align-items: flex-end; gap: 6px; height: 68px; }
+.rb-chart-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 5px;
+}
+.rb-chart-bar {
+  width: 100%;
+  max-width: 26px;
+  border-radius: 5px 5px 3px 3px;
+  background: var(--rb-inset);
+  transition: height 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rb-chart-bar.has { background: linear-gradient(180deg, #8a5cf6, #6d7dff); }
+.rb-chart-col i {
+  font-style: normal;
+  font-size: 9.5px;
+  color: var(--rb-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-rank { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
+.rb-rank-row { display: flex; align-items: center; gap: 9px; }
+.rb-rank-name {
+  width: 74px;
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rb-rank-track {
+  flex: 1;
+  min-width: 0;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--rb-inset);
+  overflow: hidden;
+}
+.rb-rank-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6d7dff, #a24df0);
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rb-rank-num {
+  width: 26px;
+  flex: 0 0 auto;
+  text-align: right;
+  font-size: 11px;
+  color: var(--rb-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-attention { display: flex; flex-direction: column; gap: 12px; }
+.rb-attn-row { display: flex; align-items: center; gap: 11px; }
+.rb-attn-row + .rb-attn-row { padding-top: 12px; border-top: 1px solid var(--rb-line); }
+
+/* ── 通用状态行（非概览分区顶部） ── */
+.rb-statusline {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 6px 10px;
+  font-size: 11.5px;
+  color: var(--rb-sub);
+  font-variant-numeric: tabular-nums;
+}
+.rb-statusline .ok { color: var(--rb-ok); font-weight: 700; }
+.rb-statusline .warn { color: var(--rb-warn); font-weight: 700; }
+.rb-statusline em { width: 3px; height: 3px; border-radius: 50%; background: var(--rb-line); flex: 0 0 auto; }
+
+
+/* 规则试跑 / 参数编辑（补齐 doremy 中未定义的少量 rb-* 类） */
+.rb-field-group { display: flex; flex-direction: column; gap: 10px; }
+.rb-inline-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rb-param-key { flex: 0 0 34%; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.rb-param-desc { flex: 1; min-width: 0; }
+
+
+/* ---- from doremy : styles/perception.css (感知设置与诊断面板) ---- */
+
+/* ── 感知系统：设置与诊断面板 ─────────────────────
+   与工坊（qa.css）同一套设计语言：浅色卡片、柔和阴影、紫色强调。
+   全部变量 scope 在 .per-shell 内，不污染全局。
+
+   布局说明：本面板是**嵌在设置页 page-body 内**渲染的（与 CallOverlaySettings
+   同一挂载方式），所以不能用 position:absolute 自撑全屏——那样会盖住设置页的
+   标题栏。改用普通文档流，滚动交给设置页的 page-body。 */
+
+.per-shell {
+  --per-accent: #6f5bd6;
+  --per-accent-soft: rgba(111, 91, 214, 0.12);
+  --per-ok: #34c759;
+  --per-warn: #ff9f0a;
+  --per-off: #a0a3a8;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  color: var(--c-text-title);
+}
+
+/* ── 状态总览卡 ── */
+.per-hero {
+  margin: 0 0 4px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--c-panel);
+  box-shadow: 0 6px 20px rgba(40, 34, 20, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.per-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.per-hero-title {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(15px * var(--app-text-scale, 1));
+  font-weight: 700;
+}
+
+.per-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
+  font-weight: 600;
+  background: color-mix(in srgb, var(--per-off) 12%, transparent);
+  color: var(--per-off);
+  white-space: nowrap;
+}
+.per-state[data-tone="on"] { background: color-mix(in srgb, var(--per-ok) 14%, transparent); color: var(--per-ok); }
+.per-state[data-tone="warn"] { background: color-mix(in srgb, var(--per-warn) 14%, transparent); color: var(--per-warn); }
+
+.per-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  flex: 0 0 auto;
+}
+.per-dot.is-pulse { animation: per-pulse 2s ease-in-out infinite; }
+@keyframes per-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* 概览数字：一眼看到「今天发生了多少」 */
+.per-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.per-metric {
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: var(--c-page-body-bg);
+  text-align: center;
+}
+.per-metric-value {
+  font-size: calc(17px * var(--app-text-scale, 1));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.per-metric-label {
+  margin-top: 3px;
+  font-size: calc(10px * var(--app-text-scale, 1));
+  color: var(--c-text);
+}
+
+.per-note {
+  font-size: calc(11.5px * var(--app-text-scale, 1));
+  line-height: 1.6;
+  color: var(--c-text);
+}
+.per-note.is-warn { color: var(--per-warn); }
+
+/* ── 能力列表 ── */
+.per-cap {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 16px;
+}
+.per-cap + .per-cap {
+  border-top: 1px solid color-mix(in srgb, var(--c-card-border) 20%, transparent);
+}
+
+.per-cap-icon {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--per-accent-soft);
+  color: var(--per-accent);
+}
+.per-cap[data-available="false"] .per-cap-icon {
+  background: color-mix(in srgb, var(--per-off) 12%, transparent);
+  color: var(--per-off);
+}
+
+.per-cap-body { flex: 1; min-width: 0; }
+.per-cap-name {
+  font-size: calc(13.5px * var(--app-text-scale, 1));
+  font-weight: 600;
+}
+.per-cap-desc {
+  margin-top: 3px;
+  font-size: calc(11px * var(--app-text-scale, 1));
+  line-height: 1.5;
+  color: var(--c-text);
+}
+
+/* 三重状态徽章：用户开关 / 原生支持 / 前置条件 —— 卡在哪一环一眼可见 */
+.per-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.per-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: calc(10px * var(--app-text-scale, 1));
+  font-weight: 600;
+  background: var(--c-page-body-bg);
+  color: var(--c-text);
+}
+.per-tag[data-tone="ok"] { background: color-mix(in srgb, var(--per-ok) 13%, transparent); color: var(--per-ok); }
+.per-tag[data-tone="warn"] { background: color-mix(in srgb, var(--per-warn) 13%, transparent); color: var(--per-warn); }
+.per-tag[data-tone="off"] { background: color-mix(in srgb, var(--per-off) 14%, transparent); color: var(--per-off); }
+
+.per-cap-toggle { flex: 0 0 auto; align-self: center; }
+
+/* ── 参数区 ── */
+.per-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.per-field + .per-field {
+  border-top: 1px solid color-mix(in srgb, var(--c-card-border) 20%, transparent);
+}
+.per-field-body { flex: 1; min-width: 0; }
+.per-field-label {
+  font-size: calc(13px * var(--app-text-scale, 1));
+  font-weight: 500;
+}
+.per-field-hint {
+  margin-top: 3px;
+  font-size: calc(10.5px * var(--app-text-scale, 1));
+  line-height: 1.5;
+  color: var(--c-text);
+}
+.per-field-input {
+  width: 84px;
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--c-input-border);
+  background: var(--c-input);
+  color: var(--c-text-title);
+  font-size: calc(13px * var(--app-text-scale, 1));
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.per-field-input:focus { border-color: var(--per-accent); }
+
+/* ── 流水时间轴 ── */
+.per-log { display: flex; flex-direction: column; padding: 4px 16px 8px; }
+.per-log-item {
+  position: relative;
+  padding: 9px 0 9px 18px;
+}
+/* 竖线：最后一条不画，避免拖尾 */
+.per-log-item::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 20px;
+  bottom: -2px;
+  width: 1px;
+  background: color-mix(in srgb, var(--c-card-border) 60%, transparent);
+}
+.per-log-item:last-child::before { display: none; }
+.per-log-item::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 15px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--per-accent);
+}
+.per-log-item[data-skipped="true"]::after { background: var(--per-off); }
+
+.per-log-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.per-log-type {
+  font-size: calc(12.5px * var(--app-text-scale, 1));
+  font-weight: 600;
+}
+.per-log-time {
+  margin-left: auto;
+  font-size: calc(10px * var(--app-text-scale, 1));
+  color: var(--c-text);
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+.per-log-payload {
+  margin-top: 2px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
+  color: var(--c-text-title);
+  word-break: break-word;
+}
+.per-log-outcome {
+  margin-top: 3px;
+  font-size: calc(10.5px * var(--app-text-scale, 1));
+  line-height: 1.5;
+  color: var(--c-text);
+}
+.per-log-skipped { color: var(--per-warn); }
+
+.per-empty {
+  padding: 32px 16px;
+  text-align: center;
+  font-size: calc(12.5px * var(--app-text-scale, 1));
+  color: var(--c-text);
+  line-height: 1.7;
+}
+
+/* 诊断：原始快照块 */
+.per-raw {
+  margin: 8px 16px 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--c-page-body-bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: calc(10.5px * var(--app-text-scale, 1));
+  line-height: 1.55;
+  color: var(--c-text);
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 180px;
+  overflow: auto;
+}
+
+.per-actions {
+  display: flex;
+  gap: 10px;
+  padding: 4px 16px 8px;
+}
+.per-actions .ui-btn { flex: 1; }
+
+
+
+/* ---- from doremy : styles/phone-widget.css (桌面小组件设置页) ---- */
+
+/* ═══ 桌面小组件设置页 ═══ */
+/*
+  结构：预览卡（最上，固定可见）→ 开关与角色 → 尺寸 → 模板 → 头像 → 主动生成。
+  预览放最上是因为它是这页的主角：用户改任何东西都该立刻看到结果。
+*/
+
+.widget-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+}
+
+/* ── 诊断结果 ── */
+/*
+  逐行列出链路每一段的真实状态。桌面显示不对时，用户靠它转述给我们，
+  比反复描述「就是不行」有用得多。
+*/
+.ws-diagnosis {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--c-inset, #f2f2f6);
+  font-size: 11.5px;
+  line-height: 1.75;
+}
+.ws-diagnosis p {
+  margin: 0;
+  word-break: break-word;
+  color: var(--c-text-secondary, #8e8e98);
+}
+.ws-diagnosis p.is-ok { color: #2fa46a; }
+.ws-diagnosis p.is-bad { color: #d9534f; }
+.ws-diagnosis p.is-plain { opacity: 0.75; }
+
+/* ── 预览 ── */
+.ws-preview-card {
+  background: var(--c-card, #fff);
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: 0 2px 8px rgba(23, 23, 28, 0.05);
+}
+.ws-preview-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.ws-preview-head b { font-size: 14px; font-weight: 800; }
+.ws-preview-head span {
+  font-size: 11px;
+  color: var(--c-text-secondary, #8e8e98);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 预览舞台：用棋盘格底衬出透明区域，看得出模板的圆角与透明度真实效果 */
+.ws-preview-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 8px;
+  border-radius: 14px;
+  background-color: #ececf0;
+  background-image:
+    linear-gradient(45deg, #e0e0e6 25%, transparent 25%),
+    linear-gradient(-45deg, #e0e0e6 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e0e0e6 75%),
+    linear-gradient(-45deg, transparent 75%, #e0e0e6 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+  overflow-x: auto;
+}
+/* 预览框：尺寸就按用户配的 dp 来（CSS px 在手机上≈dp），所见即所得 */
+.ws-preview-frame {
+  border: 0;
+  display: block;
+  flex: 0 0 auto;
+  background: transparent;
+  max-width: 100%;
+}
+
+.ws-preview-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ws-preview-actions .ws-btn { flex: 1; }
+
+/* ── 通用卡片 ── */
+.ws-card {
+  background: var(--c-card, #fff);
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: 0 2px 8px rgba(23, 23, 28, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ws-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ws-card-title { font-size: 13.5px; font-weight: 800; }
+
+/* ── 开关行 ── */
+.ws-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ws-row-text { flex: 1; min-width: 0; }
+.ws-row-text b { font-size: 14px; font-weight: 700; display: block; }
+.ws-row-text p {
+  font-size: 11.5px;
+  color: var(--c-text-secondary, #8e8e98);
+  margin-top: 3px;
+  line-height: 1.5;
+}
+.ws-inline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--c-text-secondary, #8e8e98);
+}
+
+/* ── 表单 ── */
+.ws-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-text-secondary, #8e8e98);
+}
+.ws-field select,
+.ws-field input {
+  border: none;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  background: var(--c-fill, #f0f0f4);
+  color: var(--c-text, #17171c);
+  outline: none;
+  max-width: 100%;
+  font-weight: 500;
+}
+.ws-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* ── 模板编辑区 ── */
+.ws-template {
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  padding: 11px 12px;
+  background: var(--c-fill, #f0f0f4);
+  color: var(--c-text, #17171c);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  resize: vertical;
+  outline: none;
+  box-sizing: border-box;
+}
+.ws-template-actions {
+  display: flex;
+  gap: 8px;
+}
+.ws-template-actions .ws-btn { flex: 1; }
+
+/* ── 按钮 ── */
+.ws-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 11px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--c-text, #17171c);
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+.ws-btn:active { transform: scale(0.95); }
+.ws-btn:disabled { opacity: 0.45; cursor: default; }
+.ws-btn.ghost {
+  background: var(--c-card, #fff);
+  color: var(--c-text, #17171c);
+  border: 1px solid var(--c-line, #ebebf0);
+}
+.ws-link {
+  border: none;
+  background: none;
+  color: var(--c-accent, #7a5af8);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+/* ── 说明文字 ── */
+.ws-hint {
+  font-size: 11.5px;
+  color: var(--c-text-secondary, #8e8e98);
+  line-height: 1.65;
+}
+.ws-warn {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #b8860b;
+  background: #fdf6e3;
+  border-radius: 10px;
+  padding: 9px 11px;
+}
+
+/* ── 占位符速查 ── */
+.ws-more summary {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--c-text-secondary, #8e8e98);
+  cursor: pointer;
+  padding: 2px 0;
+}
+/* details 上直接 flex 在 iOS Safari 不生效，间距交给内层 */
+.ws-placeholders {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 8px;
+}
+.ws-placeholder-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.ws-placeholder-row code {
+  flex: 0 0 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  background: var(--c-fill, #f0f0f4);
+  color: var(--c-accent, #7a5af8);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-weight: 700;
+}
+.ws-placeholder-row span {
+  flex: 1;
+  min-width: 0;
+  color: var(--c-text-secondary, #8e8e98);
+}
+
+
+
+/* ---- from Tutumaver : wallet advanced (固定收支与重置按钮 · 白底白字) ---- */
+:where(.wallet-page-root, .wallet-role-setup, [data-wallet-tools]) {
+  --wallet-page: #fff;
+  --wallet-surface: #fff;
+  --wallet-soft: #f3f3f3;
+  --wallet-border: #e2e2e6;
+  --wallet-text: #1c1c1e;
+  --wallet-secondary: #6e6e73;
+  --wallet-muted: #8e8e93;
+  --wallet-action: #1c1c1e;
+  --wallet-action-ink: #fff;
+  --wallet-income: #2f9e6b;
+  --wallet-expense: #c0492f;
+}
+:where(.wallet-page-root, [data-wallet-tools]) button[class*="resetButton"] {
+  background: #fff !important; color: #1c1c1e !important; border: 1px solid #e2e2e6 !important;
+}
+:where(.wallet-page-root, [data-wallet-tools]) button[class*="secondary"] {
+  background: #f3f3f3 !important; color: #1c1c1e !important;
+}
+:where(.wallet-page-root, [data-wallet-tools]) button[class*="button"]:not([class*="resetButton"]):not([class*="secondary"]):not([class*="icon"]):not([class*="smallButton"]) {
+  background: #1c1c1e !important; color: #fff !important;
+}
+.chat-app[data-chat-theme="dark"] :is(.wallet-page-root, .wallet-role-setup, [data-wallet-tools]) {
+  --wallet-page: #191b1e; --wallet-surface: #24272b; --wallet-soft: #2d3137; --wallet-border: #3b4048;
+  --wallet-text: #e0e2e6; --wallet-secondary: #b4b8bf; --wallet-muted: #959ba5;
+  --wallet-action: #c7cbd2; --wallet-action-ink: #202328;
+  --wallet-income: #75c8a3; --wallet-expense: #ee9693;
+}
+.chat-app[data-chat-theme="dark"] :is(.wallet-page-root, .wallet-role-setup) :is(input, select, textarea) {
+  background: var(--wallet-soft) !important; color: var(--wallet-text) !important;
+  border-color: var(--wallet-border) !important; color-scheme: dark;
+}
