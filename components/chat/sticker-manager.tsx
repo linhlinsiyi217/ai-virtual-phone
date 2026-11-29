@@ -42,9 +42,15 @@ export function StickerManager({ onBack }: { onBack: () => void }) {
 
     const handleConfirmDeletePack = async () => {
         if (!deletingPackId) return;
-        await deleteStickerPack(deletingPackId);
+        const targetId = deletingPackId;
+        // 先关闭弹窗并刷新列表（乐观更新），再异步清理资产；任何异常都不影响删除结果。
         setDeletingPackId(null);
-        refresh();
+        setPacks(prev => prev.filter(p => p.id !== targetId));
+        try {
+            await deleteStickerPack(targetId);
+        } finally {
+            refresh();
+        }
     };
 
     if (editingPack) {
@@ -403,13 +409,18 @@ function PackEditor({ pack, onBack }: { pack: StickerPack; onBack: () => void })
     }, [editingNameValue, pack.id, refreshPack]);
 
     const handleRemoveSticker = useCallback(async (sticker: StickerItem) => {
-        await removeStickerFromPack(pack.id, sticker.id);
+        // 乐观更新：先同步移除 UI 项并解绑 blob URL，再异步落盘/清理资产。
+        // 这样即使 IndexedDB 清理较慢或失败，界面也不会卡住或整页重挂载闪烁。
         setCurrentPack(prev => ({
             ...prev,
             stickers: prev.stickers.filter(item => item.id !== sticker.id),
         }));
         setUrlMap(prev => {
-            if (!prev[sticker.id]) return prev;
+            const url = prev[sticker.id];
+            if (url) {
+                try { URL.revokeObjectURL(url); } catch { /* already revoked */ }
+            }
+            if (!url) return prev;
             const next = { ...prev };
             delete next[sticker.id];
             return next;
@@ -418,7 +429,14 @@ function PackEditor({ pack, onBack }: { pack: StickerPack; onBack: () => void })
             setEditingNameId(null);
             setEditingNameValue("");
         }
-    }, [editingNameId, pack.id]);
+        // 底层已把资产清理做成 best-effort，这里再兜一层，确保 Promise 永远 resolve，
+        // StickerCard 的确认框能正常关闭，不会卡在 removing 状态。
+        try {
+            await removeStickerFromPack(pack.id, sticker.id);
+        } catch {
+            refreshPack();
+        }
+    }, [editingNameId, pack.id, refreshPack]);
 
     const handleToggleChar = (charId: string) => {
         togglePackAssignment(pack.id, charId);

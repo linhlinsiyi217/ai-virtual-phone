@@ -22,6 +22,7 @@ import { sendBrowserNotification } from "@/lib/browser-notification";
 import { dispatchChatMessageNotice } from "@/lib/chat-notification-events";
 import { shouldSendChatInputOnEnter } from "@/lib/chat-input-keyboard";
 import { useChatBottomReserve } from "./use-chat-bottom-reserve";
+import { bubbleContextAnchor, placeChatContextMenu, type ContextMenuAnchor } from "./chat-context-menu-position";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
@@ -470,11 +471,6 @@ type ChatRoomProps = {
 type OfflineActionTarget = {
     turnId: string;
     role: "user" | "assistant";
-};
-
-type ContextMenuAnchor = {
-    x: number;
-    y: number;
 };
 
 type RenderChatMessage = ChatMessage & {
@@ -1407,49 +1403,13 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
         setActiveOfflineTarget(target);
     };
 
-    const getContextMenuInitialStyle = () => {
-        const anchor = contextMenuAnchor;
-        if (!anchor) return { left: 0, top: 0 };
-        return { left: anchor.x, top: Math.max(8, anchor.y - 90) };
-    };
+    // 菜单初始隐藏在左上角，避免首帧闪现在错误位置；ref 回调里精确锚定到消息气泡。
+    const getContextMenuInitialStyle = () => ({ left: 0, top: 0 });
 
-    const positionFloatingContextMenu = (el: HTMLDivElement | null) => {
-        if (!el || !contextMenuAnchor) return;
-        const margin = 8;
-        const gap = 12;
-        const anchor = contextMenuAnchor;
-        const menuW = el.offsetWidth;
-        const menuH = el.offsetHeight;
-        const viewportW = window.innerWidth;
-        const viewportH = window.innerHeight;
-        let left = anchor.x - menuW / 2;
-        left = Math.max(margin, Math.min(left, viewportW - menuW - margin));
-        const placeBelow = anchor.y - menuH - gap < margin;
-        let top = placeBelow ? anchor.y + gap : anchor.y - menuH - gap;
-        top = Math.max(margin, Math.min(top, viewportH - menuH - margin));
-        el.style.left = `${left}px`;
-        el.style.top = `${top}px`;
-        el.style.right = "auto";
-        el.style.bottom = "auto";
-        const tri = el.querySelector("[data-menu-triangle]") as HTMLElement | null;
-        if (tri) {
-            const triLeft = Math.max(14, Math.min(anchor.x - left, menuW - 14));
-            tri.style.left = `${triLeft}px`;
-            tri.style.right = "auto";
-            tri.style.transform = "translateX(-50%)";
-            if (placeBelow) {
-                tri.style.top = "-6px";
-                tri.style.bottom = "auto";
-                tri.style.borderTop = "none";
-                tri.style.borderBottom = "6px solid var(--ctx-menu-bg, #2c2c2c)";
-            } else {
-                tri.style.top = "auto";
-                tri.style.bottom = "-6px";
-                tri.style.borderBottom = "none";
-                tri.style.borderTop = "6px solid var(--ctx-menu-bg, #2c2c2c)";
-            }
-        }
-    };
+    // 兼容缩放的手机外壳 + 软键盘 visualViewport，锚定到被长按消息并做视口夹紧，
+    // 修复菜单跑到屏幕顶部的问题。
+    const positionFloatingContextMenu = (el: HTMLDivElement | null) =>
+        placeChatContextMenu(el, contextMenuAnchor, wrapperRef.current);
 
     // --- Music action queue: send music operations as system messages ---
     useEffect(() => {
@@ -4082,7 +4042,7 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
     const handleOfflinePointerDown = (e: React.PointerEvent, target: OfflineActionTarget) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
         e.preventDefault();
-        const anchor = { x: e.clientX, y: e.clientY };
+        const anchor = bubbleContextAnchor(e.currentTarget as HTMLElement);
         startPosRef.current = anchor;
         longPressTriggeredRef.current = false;
         if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
@@ -4738,7 +4698,7 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
         // Prevent text selection on long press
         e.preventDefault();
 
-        const anchor = { x: e.clientX, y: e.clientY };
+        const anchor = bubbleContextAnchor(e.currentTarget as HTMLElement);
         startPosRef.current = anchor;
         longPressTriggeredRef.current = false;
 
@@ -5516,7 +5476,7 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
                                                 if (dx > 10 || dy > 10) handleMessagePointerCancel();
                                             }
                                         }}
-                                        onContextMenu={(e) => { e.preventDefault(); openOfflineContextMenu({ turnId: turn.id, role: "user" }, { x: e.clientX, y: e.clientY }); }}
+                                        onContextMenu={(e) => { e.preventDefault(); openOfflineContextMenu({ turnId: turn.id, role: "user" }, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                         {...(activeOfflineTarget?.turnId === turn.id && activeOfflineTarget.role === "user" ? { "data-active": "" } : {})}
                                     >
                                         {activeOfflineTarget?.turnId === turn.id && activeOfflineTarget.role === "user" && renderOfflineContextMenu(turn, "user")}
@@ -5547,11 +5507,7 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
                                                 onClick={(e) => {
                                                     e.preventDefault();
                                                     e.stopPropagation();
-                                                    const rect = e.currentTarget.getBoundingClientRect();
-                                                    openOfflineContextMenu({ turnId: turn.id, role: "assistant" }, {
-                                                        x: rect.left + rect.width / 2,
-                                                        y: rect.bottom,
-                                                    });
+                                                    openOfflineContextMenu({ turnId: turn.id, role: "assistant" }, bubbleContextAnchor(e.currentTarget as HTMLElement));
                                                 }}
                                             >
                                                 <MoreHorizontal size={16} strokeWidth={2} />
@@ -5584,7 +5540,7 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
                                                 if (dx > 10 || dy > 10) handleMessagePointerCancel();
                                             }
                                         }}
-                                        onContextMenu={(e) => { e.preventDefault(); openOfflineContextMenu({ turnId: turn.id, role: "assistant" }, { x: e.clientX, y: e.clientY }); }}
+                                        onContextMenu={(e) => { e.preventDefault(); openOfflineContextMenu({ turnId: turn.id, role: "assistant" }, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                         {...(activeOfflineTarget?.turnId === turn.id && activeOfflineTarget.role === "assistant" ? { "data-active": "" } : {})}
                                     >
                                         {activeOfflineTarget?.turnId === turn.id && activeOfflineTarget.role === "assistant" && renderOfflineContextMenu(turn, "assistant")}
@@ -5683,7 +5639,7 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
                                             if (dx > 10 || dy > 10) handleMessagePointerCancel();
                                         }
                                     }}
-                                    onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(`vc-${vcGroup.startId}`, { x: e.clientX, y: e.clientY }); }}
+                                    onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(`vc-${vcGroup.startId}`, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                     onClick={() => {
                                         if (activeMessageId === `vc-${vcGroup.startId}`) return;
                                         setExpandedVoiceCallIds(prev => {
@@ -5735,7 +5691,7 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
                                                                 if (dx > 10 || dy > 10) handleMessagePointerCancel();
                                                             }
                                                         }}
-                                                        onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(gMsg.id, { x: e.clientX, y: e.clientY }); }}
+                                                        onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(gMsg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                                         className="chat-sys-msg relative cursor-pointer"
                                                         {...(activeMessageId === gMsg.id ? { "data-active": "" } : {})}
                                                     >
@@ -5761,7 +5717,7 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
                                                                     if (dx > 10 || dy > 10) handleMessagePointerCancel();
                                                                 }
                                                             }}
-                                                            onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(gMsg.id, { x: e.clientX, y: e.clientY }); }}
+                                                            onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(gMsg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                                             className={`chat-bubble-role-${gMsg.role} py-2 px-3 rounded-md break-words relative cursor-pointer`}
                                                             {...(activeMessageId === gMsg.id ? { "data-active": "" } : {})}
                                                         >
@@ -5878,7 +5834,7 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
                                                 if (dx > 10 || dy > 10) handleMessagePointerCancel();
                                             }
                                         }}
-                                        onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(msg.id, { x: e.clientX, y: e.clientY }); }}
+                                        onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(msg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                         className={isSystemInstruction
                                             ? "chat-system-instruction-card relative cursor-pointer"
                                             : `chat-sys-msg break-all max-w-[90%] relative cursor-pointer${
@@ -5925,7 +5881,7 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
                                                 if (dx > 10 || dy > 10) handleMessagePointerCancel();
                                             }
                                         }}
-                                        onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(msg.id, { x: e.clientX, y: e.clientY }); }}
+                                        onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(msg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                         className="chat-sys-msg mx-auto relative cursor-pointer"
                                         {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
                                     >
@@ -5949,7 +5905,7 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
                                                             if (dx > 10 || dy > 10) handleMessagePointerCancel();
                                                         }
                                                     }}
-                                                    onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(msg.id, { x: e.clientX, y: e.clientY }); }}
+                                                    onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(msg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                                     onClick={(e) => {
                                                         if (activeMessageId === msg.id) return;
                                                         e.stopPropagation();
@@ -6009,7 +5965,7 @@ export function ChatRoom({ session, onBack, onDeleted, onUserMessageSent: _onUse
                                                         if (dx > 10 || dy > 10) handleMessagePointerCancel();
                                                     }
                                                 },
-                                                onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); openMessageContextMenu(msg.id, { x: e.clientX, y: e.clientY }); },
+                                                onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); openMessageContextMenu(msg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); },
                                             } : {})}
                                             className={`chat-bubble-role-${msg.role} ${isMediaBubble ? "chat-bubble-media" : ""} ${isStandaloneHtmlPreview ? "chat-bubble-html-preview" : ""} ${renderMsg.mediaType === "music_share" ? "chat-bubble-music-share" : ""} ${renderMsg.mediaType === "gift" || renderMsg.mediaType === "image" || isStandaloneHtmlPreview ? "rounded-none" : "rounded-md"} break-words relative cursor-pointer select-none`}
                                             style={isStandaloneHtmlPreview ? STANDALONE_CARD_BUBBLE_STYLE : undefined}

@@ -4508,10 +4508,12 @@
     right: 0;
     bottom: 0;
     z-index: 40;
-    background: rgba(12, 13, 18, 0.4);
-    backdrop-filter: blur(28px) saturate(160%);
-    -webkit-backdrop-filter: blur(28px) saturate(160%);
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    /* 彻底透明：不保留任何灰白渐变/磨砂大底框，只有胶囊与播放条本身的液态玻璃悬浮在内容上方 */
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-top: none !important;
+    pointer-events: none;
 }
 
 .music-bottom-dock .music-now-bar {
@@ -4595,7 +4597,9 @@
 }
 
 .music-bottom-dock {
-    background: rgba(14, 14, 16, 0.4);
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
 }
 
 /* 去掉页面背景的胶片噪点纹理，保留纯净渐变（播放页不受影响） */

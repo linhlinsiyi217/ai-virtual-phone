@@ -1,5 +1,6 @@
 "use client";
 import { ListeningInviteCard } from "./listening-invite-card";
+import { resolveSharedSong } from "@/lib/music-share-resolution";
 
 import { useState, useEffect, useCallback, useRef, useMemo, memo } from "react";
 import { findCustomStickerByName, resolveCustomStickerUrl } from "@/lib/custom-sticker-storage";
@@ -2175,6 +2176,18 @@ function MediaFileBubble({
 function MusicShareBubble({ msg, onPlay }: { msg: ChatMessage; onPlay?: (title: string, artist?: string) => void }) {
     const title = msg.mediaData?.musicTitle || "未知歌曲";
     const artist = msg.mediaData?.musicArtist || "";
+    // 真实专辑封面解析：优先卡片自带封面，其次按歌名/歌手解析，最后回退音符占位。
+    const [cover, setCover] = useState<string>(() => msg.mediaData?.musicCoverUrl || "");
+    const [coverFailed, setCoverFailed] = useState(false);
+    useEffect(() => {
+        let alive = true;
+        if (msg.mediaData?.musicCoverUrl) { setCover(msg.mediaData.musicCoverUrl); return; }
+        void resolveSharedSong(title, artist || undefined).then(track => {
+            if (alive && track?.coverUrl && !track.coverUrl.startsWith("blob:")) setCover(track.coverUrl);
+        }).catch(() => { /* keep placeholder */ });
+        return () => { alive = false; };
+    }, [msg.id, title, artist, msg.mediaData?.musicCoverUrl]);
+    const showCover = cover && !coverFailed;
     return (
         <div
             className="chat-music-share-card"
@@ -2183,9 +2196,11 @@ function MusicShareBubble({ msg, onPlay }: { msg: ChatMessage; onPlay?: (title: 
         >
             <div className="chat-music-share-body">
                 <div className="chat-music-share-cover">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--c-music-accent, #7c9a92)" strokeWidth="1.2">
-                        <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
-                    </svg>
+                    {showCover
+                        ? <img src={cover} alt="专辑封面" draggable={false} onError={() => setCoverFailed(true)} />
+                        : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--c-music-accent, #7c9a92)" strokeWidth="1.2">
+                            <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
+                        </svg>}
                 </div>
                 <div className="chat-music-share-info">
                     <div className="chat-music-share-title">{title}</div>
@@ -2194,7 +2209,7 @@ function MusicShareBubble({ msg, onPlay }: { msg: ChatMessage; onPlay?: (title: 
             </div>
             <div className="chat-music-share-footer">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
-                <span>音乐</span>
+                <span>点击播放</span>
             </div>
         </div>
     );

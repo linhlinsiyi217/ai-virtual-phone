@@ -14,7 +14,6 @@ import { PhoneChatApp } from "@/components/chat/phone-chat-app";
 import { PhonePlaceholderApp } from "@/components/phone-placeholder-app";
 import MusicApp from "@/components/music/music-app";
 import MusicPlayer from "@/components/music/music-player";
-import MusicFloat from "@/components/music/music-float";
 import MiniAppWindow from "@/components/music/mini-app-window";
 import { PhoneCalendarApp } from "@/components/calendar-app";
 import { PhoneQaApp } from "@/components/phone-qa-app";
@@ -1066,10 +1065,12 @@ const MusicShellOverlays = memo(function MusicShellOverlays({
     onControllerChange(musicPlayer ? { closeFullPlayer: musicPlayer.closeFullPlayer } : null);
   }, [musicPlayer?.closeFullPlayer, onControllerChange]);
 
+  // 跨界面的悬浮音乐胶囊已移除：它会遮挡桌面/锁屏大时钟（如 23:25）。
+  // 音乐 App 内部仍保留完整底栏迷你播放条与全屏播放器，播放控制不受影响。
+  void activeApp;
   return (
     <>
       {musicPlayer?.showFullPlayer && musicPlayer.currentTrack && <MusicPlayer />}
-      <MusicFloat hidden={activeApp === "music" || musicPlayer?.showFullPlayer} />
     </>
   );
 });

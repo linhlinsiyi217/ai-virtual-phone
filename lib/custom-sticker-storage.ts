@@ -107,15 +107,20 @@ export async function deleteStickerPack(packId: string): Promise<void> {
     const idx = packs.findIndex(p => p.id === packId);
     if (idx === -1) return;
     const [removed] = packs.splice(idx, 1);
+    // 先落盘包与分配关系，保证 UI 立刻拿到一致状态；资产清理是best-effort，
+    // 单个 asset 的 IndexedDB 失败不能中断删除，否则会出现「删除无响应」。
     writePacks(packs);
-    // Remove all sticker assets
-    for (const s of removed.stickers) {
-        await deleteThemeAsset(s.assetId);
-    }
-    // Remove assignments
     const assignments = readAssignments();
     delete assignments[packId];
     writeAssignments(assignments);
+    // Remove all sticker assets (best-effort, itemized so one failure is isolated)
+    for (const s of removed.stickers) {
+        try {
+            await deleteThemeAsset(s.assetId);
+        } catch {
+            // 资产可能已被清理或 DB 暂不可用；不影响包删除结果。
+        }
+    }
 }
 
 export function renameStickerPack(packId: string, newName: string): void {
@@ -232,7 +237,14 @@ export async function removeStickerFromPack(packId: string, stickerId: string): 
     if (idx === -1) return;
     const [removed] = pack.stickers.splice(idx, 1);
     writePacks(packs);
-    if (removed.assetId) await deleteThemeAsset(removed.assetId);
+    // 资产清理 best-effort：IndexedDB 失败不能阻断表情移除，避免 UI 卡在无响应状态。
+    if (removed.assetId) {
+        try {
+            await deleteThemeAsset(removed.assetId);
+        } catch {
+            // 已被清理或 DB 暂不可用，忽略。
+        }
+    }
 }
 
 // ── Pack ↔ Character assignments ──

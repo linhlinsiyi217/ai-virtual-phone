@@ -27,6 +27,8 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
         let frame = 0;
         let bottomScrollFrame = 0;
         let observer: ResizeObserver | null = null;
+        let lastClientHeight = 0;
+        let lastNearBottom = true;
 
         const scheduleStickToBottom = () => {
             if (bottomScrollFrame) window.cancelAnimationFrame(bottomScrollFrame);
@@ -46,9 +48,6 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
             }
 
             const el = scrollRef.current;
-            const wasNearBottom = el
-                ? el.scrollHeight - el.scrollTop - el.clientHeight < STICK_TO_BOTTOM_THRESHOLD
-                : false;
             const height = Math.ceil(overlay.getBoundingClientRect().height);
 
             if (height > 0) {
@@ -57,7 +56,19 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
                 wrapper.style.removeProperty(CHAT_BOTTOM_RESERVE_CSS_VAR);
             }
 
-            if (wasNearBottom) scheduleStickToBottom();
+            if (el) {
+                const clientHeight = el.clientHeight;
+                const nearBottom = el.scrollHeight - el.scrollTop - clientHeight < STICK_TO_BOTTOM_THRESHOLD;
+                // 键盘弹出（interactive-widget=resizes-content）会瞬间压缩手机屏，
+                // clientHeight 骤降数百像素，"距底部距离"被动放大、远超 120px 阈值，
+                // 若只按当前距离判断会把贴底误判成浏览历史，导致最新消息停在原位、
+                // 输入栏上移，中间露出大片空白。用收缩前的贴底状态补偿：
+                // 只要压缩前在底部，压缩后仍然贴底。
+                const viewportShrank = lastClientHeight > 0 && clientHeight < lastClientHeight - 8;
+                if (nearBottom || (viewportShrank && lastNearBottom)) scheduleStickToBottom();
+                lastClientHeight = clientHeight;
+                lastNearBottom = nearBottom;
+            }
         };
 
         const requestMeasure = () => {
@@ -69,6 +80,11 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
         if (overlay && typeof ResizeObserver !== "undefined") {
             observer = new ResizeObserver(requestMeasure);
             observer.observe(overlay);
+            // 关键：同时观察滚动容器自身。键盘弹出时 window resize 监听器可能在
+            // --phone-screen-height 更新之前运行，measure 读到压缩前旧高度，
+            // 之后真实压缩没有事件再触发测量。ResizeObserver 在布局变化后执行，
+            // 保证 measure 看到收缩后的 clientHeight，让贴底补偿生效。
+            if (scrollRef.current) observer.observe(scrollRef.current);
         }
 
         measure();
