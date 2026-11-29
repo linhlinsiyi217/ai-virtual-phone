@@ -36,6 +36,15 @@ import { MUSIC_CSS_EXAMPLE } from "@/lib/css-examples";
 import CSSSchemeBar from "@/components/ui/css-scheme-picker";
 import { kvGet, kvSet, kvRemove } from "@/lib/kv-db";
 
+
+function AppleLogo({ size = 12 }: { size?: number }) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" style={{ display: "inline-block", verticalAlign: "-1px", marginRight: 2 }} aria-hidden="true">
+            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.67-.81 1.12-1.94.99-3.08-.96.04-2.13.64-2.82 1.45-.61.71-1.15 1.86-1.01 2.96 1.07.08 2.17-.53 2.84-1.33z" />
+        </svg>
+    );
+}
+
 type Props = {
     onClose: () => void;
     /** 合并功能补齐：一起听入口透传。 */
@@ -71,6 +80,8 @@ export default function MusicApp({ onClose }: Props) {
 
     const [hasNetease, setHasNetease] = useState(false);
     const [showSettings, setShowSettings] = useState(false);
+    const [showAccount, setShowAccount] = useState(false);
+    const [showTopMenu, setShowTopMenu] = useState(false);
     const [showCssEditor, setShowCssEditor] = useState(false);
     const [customCss, setCustomCss] = useState("");
     const [activePlaylist, setActivePlaylist] = useState<NeteasePlaylist | null>(null);
@@ -407,16 +418,28 @@ export default function MusicApp({ onClose }: Props) {
                 </div>
                 <div className="music-header-right am-top-right-group">
                     <div className="am-nav-pill">
-                        <button className="am-nav-pill-btn mp-jelly-btn" onClick={() => fileInputRef.current?.click()} title="导入本地音乐">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-                        </button>
-                        <button className="am-nav-pill-btn mp-jelly-btn" onClick={() => setShowSettings(true)} title="设置">
+                        {activePlaylist ? (
+                            <button className="am-nav-pill-btn mp-jelly-btn" onClick={() => {
+                                window.dispatchEvent(new CustomEvent("open-mini-chat", {
+                                    detail: { share: { type: "music", title: `歌单：${activePlaylist.name}`, artist: activePlaylist.creator || "Apple Music" } },
+                                }));
+                            }} title="分享歌单到聊天">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" />
+                                </svg>
+                            </button>
+                        ) : (
+                            <button className="am-nav-pill-btn mp-jelly-btn" onClick={() => fileInputRef.current?.click()} title="导入本地音乐">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                            </button>
+                        )}
+                        <button className="am-nav-pill-btn mp-jelly-btn" onClick={() => setShowTopMenu(v => !v)} title="更多操作">
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
                                 <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
                             </svg>
                         </button>
                     </div>
-                    <button className="am-avatar-btn mp-jelly-btn" onClick={() => setShowSettings(true)} title="账号与设置">
+                    <button className="am-avatar-btn mp-jelly-btn" onClick={() => setShowAccount(true)} title="我的账号">
                         {userDetail?.avatarUrl ? (
                             <img src={userDetail.avatarUrl} alt="" />
                         ) : (
@@ -642,6 +665,35 @@ export default function MusicApp({ onClose }: Props) {
                 )}
             </div>
 
+            {showTopMenu && (
+                <div className="am-popover-overlay" onClick={() => setShowTopMenu(false)}>
+                    <div className="am-popover-menu" onClick={e => e.stopPropagation()}>
+                        <button onClick={() => { setShowTopMenu(false); fileInputRef.current?.click(); }}>导入本地音频</button>
+                        <button onClick={() => { setShowTopMenu(false); setShowReplay(true); }}>打开音乐回忆 Replay</button>
+                        <button onClick={() => { setShowTopMenu(false); setShowCssEditor(true); }}>自定义界面 CSS</button>
+                        <button onClick={() => { setShowTopMenu(false); refreshNeteaseData(); showMusicToast("正在刷新曲库..."); }}>刷新云端曲库</button>
+                        <button onClick={() => { setShowTopMenu(false); setShowSettings(true); }}>曲库与背景设置</button>
+                    </div>
+                </div>
+            )}
+
+            {showAccount && (
+                <div className="music-settings-modal-overlay" onClick={() => setShowAccount(false)}>
+                    <div className="music-settings-modal-dialog" onClick={e => e.stopPropagation()}>
+                        <AccountCenterModal
+                            userDetail={userDetail}
+                            localCount={tracks.length}
+                            playlistCount={playlists.length}
+                            recentCount={recentSongs.length}
+                            onClose={() => setShowAccount(false)}
+                            onOpenReplay={() => { setShowAccount(false); setShowReplay(true); }}
+                            onOpenSettings={() => { setShowAccount(false); setShowSettings(true); }}
+                            onOpenLocal={() => { setShowAccount(false); selectTab("library"); setLibrarySub("local"); }}
+                        />
+                    </div>
+                </div>
+            )}
+
             {showSettings && (
                 <div className="music-settings-modal-overlay" onClick={() => setShowSettings(false)}>
                     <div className="music-settings-modal-dialog" onClick={(e) => e.stopPropagation()}>
@@ -720,7 +772,7 @@ function HomeTab({
             <div className="am-featured-rail">
                 {dailySongs.length > 0 ? (
                     <div className="am-featured-card is-warm" onClick={() => onOpenDaily(dailySongs)}>
-                        <div className="am-featured-brand">Music</div>
+                        <div className="am-featured-brand"><AppleLogo size={13} />Music</div>
                         <div className="am-featured-collage">
                             {dailySongs.slice(0, 4).map(s => (
                                 <div key={s.id} className="am-collage-tile">
@@ -738,7 +790,7 @@ function HomeTab({
                     </div>
                 ) : (
                     <div className="am-featured-card is-warm" onClick={localTracks.length > 0 ? () => onPlayLocal(localTracks[0]) : onOpenSettings}>
-                        <div className="am-featured-brand">Music</div>
+                        <div className="am-featured-brand"><AppleLogo size={13} />Music</div>
                         <div className="am-featured-empty-art">♪</div>
                         <div className="am-featured-foot">
                             <span>{hasNetease ? "云端暂未连接 · 点击检查设置" : "本地与云端双引擎"}</span>
@@ -748,7 +800,7 @@ function HomeTab({
                 )}
 
                 <div className="am-featured-card is-violet" onClick={onOpenReplay}>
-                    <div className="am-featured-brand">Music Replay</div>
+                    <div className="am-featured-brand"><AppleLogo size={13} />Music Replay</div>
                     <div className="am-featured-empty-art">✦</div>
                     <div className="am-featured-foot">
                         <span>月度与年度听歌统计</span>
@@ -758,7 +810,7 @@ function HomeTab({
 
                 {recPlaylists.slice(0, 4).map(pl => (
                     <div key={pl.id} className="am-featured-card is-slate" onClick={() => onOpenPlaylist(pl)}>
-                        <div className="am-featured-brand">Music</div>
+                        <div className="am-featured-brand"><AppleLogo size={13} />Music</div>
                         <div className="am-featured-single-cover">
                             {pl.coverUrl && <img src={pl.coverUrl} alt="" />}
                         </div>
@@ -947,7 +999,7 @@ function RadioTab({
             <h1 className="am-big-title">广播</h1>
 
             <div className="am-radio-hero" onClick={() => void startHeartRadio()}>
-                <div className="am-radio-badge">Music 私人电台</div>
+                <div className="am-radio-badge"><AppleLogo size={12} />Music 私人电台</div>
                 <h2>你的专属频率 · 心动电台</h2>
                 <p>根据你喜爱的曲风与播放记录持续为你选曲</p>
                 <button className="am-pill-red mp-jelly-btn" disabled={busy}>
@@ -2018,4 +2070,62 @@ function formatMusicCount(value: number): string {
     if (value >= 100000000) return `${Math.round(value / 10000000) / 10}亿`;
     if (value >= 10000) return `${Math.round(value / 1000) / 10}万`;
     return String(value);
+}
+
+
+function AccountCenterModal({
+    userDetail, localCount, playlistCount, recentCount,
+    onClose, onOpenReplay, onOpenSettings, onOpenLocal,
+}: {
+    userDetail: NeteaseUserDetail | null;
+    localCount: number;
+    playlistCount: number;
+    recentCount: number;
+    onClose: () => void;
+    onOpenReplay: () => void;
+    onOpenSettings: () => void;
+    onOpenLocal: () => void;
+}) {
+    return (
+        <div className="music-settings am-account-modal">
+            <div className="music-settings-header">
+                <h2>账号</h2>
+                <button className="music-settings-close" onClick={onClose}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                </button>
+            </div>
+            <div className="music-settings-body">
+                <div className="am-account-profile">
+                    <div className="am-account-avatar">
+                        {userDetail?.avatarUrl ? <img src={userDetail.avatarUrl} alt="" /> : <span>{(userDetail?.nickname || "音").slice(0, 1)}</span>}
+                    </div>
+                    <div className="am-account-meta">
+                        <b>{userDetail?.nickname || "Apple Music 听众"}</b>
+                        <span>{userDetail?.signature || (userDetail ? `Lv.${userDetail.level || 1} · 已听 ${userDetail.listenSongs || 0} 首` : "本地曲库与云端已就绪")}</span>
+                    </div>
+                </div>
+
+                <div className="am-account-stats">
+                    <div><b>{playlistCount}</b><span>歌单</span></div>
+                    <div><b>{localCount}</b><span>本地曲目</span></div>
+                    <div><b>{recentCount}</b><span>最近播放</span></div>
+                </div>
+
+                <div className="am-library-group" style={{ marginTop: 14 }}>
+                    <button className="am-library-row" onClick={onOpenReplay}>
+                        <span className="am-library-label">查看我的音乐回忆 Replay</span>
+                        <span className="am-library-meta">›</span>
+                    </button>
+                    <button className="am-library-row" onClick={onOpenLocal}>
+                        <span className="am-library-label">管理本地音乐文件</span>
+                        <span className="am-library-meta">›</span>
+                    </button>
+                    <button className="am-library-row" onClick={onOpenSettings}>
+                        <span className="am-library-label">网易云登录、API 与背景设置</span>
+                        <span className="am-library-meta">›</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
 }

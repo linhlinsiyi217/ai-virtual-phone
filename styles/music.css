@@ -6368,3 +6368,236 @@
 .mp-am-lyric-card-body { font-size: 20px; font-weight: 700; line-height: 1.45; white-space: pre-wrap; }
 .mp-am-lyric-card-foot { margin-top: 18px; font-size: 11px; color: rgba(255, 255, 255, 0.52); }
 .mp-am-lyric-card-actions { display: flex; gap: 10px; justify-content: center; }
+
+/* ── Fix Dock horizontal fit + Top Popover + Account Center Modal ── */
+.music-bottom-dock.am-dock {
+    padding: 0 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.am-tabbar-capsule {
+    min-width: 0;
+}
+
+.am-popover-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 70;
+}
+
+.am-popover-menu {
+    position: absolute;
+    top: calc(var(--page-header-safe-top, 48px) + 48px);
+    right: 16px;
+    width: 204px;
+    border-radius: 18px;
+    background: var(--am-dock-bg, rgba(255, 255, 255, 0.86));
+    backdrop-filter: blur(32px) saturate(180%);
+    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    border: 1px solid var(--am-dock-border, rgba(255, 255, 255, 0.2));
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    animation: am-dock-morph-in 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.am-popover-menu button {
+    width: 100%;
+    text-align: left;
+    padding: 12px 15px;
+    border: none;
+    border-bottom: 1px solid var(--c-music-surface-solid);
+    background: transparent;
+    color: var(--c-music-text);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.am-popover-menu button:last-child {
+    border-bottom: none;
+}
+
+.am-popover-menu button:active {
+    background: var(--c-music-surface-solid);
+}
+
+.am-account-profile {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px;
+    border-radius: 16px;
+    background: var(--am-card-bg);
+    border: 1px solid var(--c-music-surface-solid);
+}
+
+.am-account-avatar {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: linear-gradient(135deg, #6d78b8, #4b558f);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.am-account-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.am-account-meta {
+    min-width: 0;
+    flex: 1;
+}
+
+.am-account-meta b {
+    display: block;
+    font-size: 16px;
+    color: var(--c-music-text);
+}
+
+.am-account-meta span {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--c-music-accent);
+}
+
+.am-account-stats {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.am-account-stats div {
+    padding: 10px 8px;
+    border-radius: 12px;
+    background: var(--am-card-bg);
+    border: 1px solid var(--c-music-surface-solid);
+    text-align: center;
+}
+
+.am-account-stats b {
+    display: block;
+    font-size: 17px;
+    color: var(--c-music-text);
+}
+
+.am-account-stats span {
+    display: block;
+    font-size: 11px;
+    color: var(--c-music-accent);
+    margin-top: 2px;
+}
+
+/* ═══════════════════════════════════════════════════════
+   True iOS 26 Floating Top Bar + Authentic Liquid Glass Refraction
+   ═══════════════════════════════════════════════════════ */
+
+.music-app.am-root {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+.music-app.am-root .am-scroll-body {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.music-app.am-root .am-page {
+    padding: calc(var(--page-header-safe-top, 48px) + 54px) 18px 172px !important;
+}
+
+/* Floating Top Navigation Bar (content scrolls underneath!) */
+.music-app.am-root .am-top-nav {
+    position: absolute !important;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 35;
+    margin-top: 0 !important;
+    padding: calc(var(--page-header-safe-top, 48px) + 6px) 16px 8px !important;
+    height: auto !important;
+    pointer-events: none;
+    background: transparent;
+}
+
+.music-app.am-root .am-nav-circle,
+.music-app.am-root .am-nav-pill,
+.music-app.am-root .am-avatar-btn {
+    pointer-events: auto;
+}
+
+/* Authentic Liquid Glass Material (High translucency + Specular Rim + Inner Highlight) */
+@media (prefers-color-scheme: light) {
+    .music-app.am-root {
+        --am-lg-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.34) 55%, rgba(255, 255, 255, 0.48) 100%);
+        --am-lg-border: rgba(255, 255, 255, 0.78);
+        --am-lg-shadow:
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+            inset 0 -1px 2px rgba(0, 0, 0, 0.05),
+            0 12px 32px rgba(0, 0, 0, 0.11),
+            0 2px 8px rgba(0, 0, 0, 0.05);
+        --am-lg-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(242, 242, 247, 0.62) 100%);
+        --am-lg-pill-shadow:
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+            inset 0 -1px 2px rgba(0, 0, 0, 0.04),
+            0 4px 14px rgba(0, 0, 0, 0.08);
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    .music-app.am-root {
+        --am-lg-bg: linear-gradient(180deg, rgba(58, 58, 68, 0.46) 0%, rgba(24, 24, 30, 0.36) 55%, rgba(36, 36, 44, 0.44) 100%);
+        --am-lg-border: rgba(255, 255, 255, 0.24);
+        --am-lg-shadow:
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.26),
+            inset 0 -1px 2px rgba(0, 0, 0, 0.35),
+            0 14px 38px rgba(0, 0, 0, 0.52);
+        --am-lg-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.12) 100%);
+        --am-lg-pill-shadow:
+            inset 0 1.5px 1px rgba(255, 255, 255, 0.36),
+            inset 0 -1px 2px rgba(0, 0, 0, 0.25),
+            0 4px 16px rgba(0, 0, 0, 0.32);
+    }
+}
+
+.music-app.am-root .am-nav-circle,
+.music-app.am-root .am-nav-pill,
+.music-app.am-root .am-mini-player,
+.music-app.am-root .am-tabbar-capsule,
+.music-app.am-root .am-dock-circle,
+.music-app.am-root .am-dock-inline-player,
+.music-app.am-root .am-popover-menu {
+    background: var(--am-lg-bg) !important;
+    backdrop-filter: blur(28px) saturate(210%) contrast(1.05) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(210%) contrast(1.05) !important;
+    border: 1px solid var(--am-lg-border) !important;
+    box-shadow: var(--am-lg-shadow) !important;
+}
+
+.music-app.am-root .music-tabbar-pill-inner {
+    background: var(--am-lg-pill) !important;
+    box-shadow: var(--am-lg-pill-shadow) !important;
+    backdrop-filter: blur(16px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+}
+
+.music-app.am-root .music-header-title {
+    pointer-events: none;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.08);
+}
